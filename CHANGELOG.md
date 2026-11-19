@@ -1,5 +1,29 @@
 # Changelog
 
+## Commit #0053 — Song Arrangement
+
+### Added
+
+- Rampes d'énergie (`energy = { from, to }`) : vélocités de la batterie et
+  de la basse mesure par mesure, automation en pente, transitions par
+  défaut calculées sur la fin de la section.
+- Groove `lift` pour la deuxième moitié d'une section.
+- Feels `half_time` et `double_time` par section.
+- Breaks (`hits`) joués par la batterie et la basse, affichés dans le guide
+  d'accords.
+- Vraies fins de morceau : `ending = "hit" | "ring" | "choke"`.
+- Hard Rock : pré-refrains en rampe avec roulement, pont facultatif en
+  half-time terminé par des coups d'ensemble, solo en rampe.
+
+### Changed
+
+- Les 5 styles finissent sur une vraie fin ; les patterns de fin écrits à
+  la main sont supprimés. Le pont du Punk Rock s'arrête sur des coups
+  d'ensemble, le solo du Classic Rock monte.
+- Les seeds de structure donnent un morceau différent : le Hard Rock passe
+  de 7 à 10 sections (9 sans le pont).
+- Version `0.13.0-alpha`.
+
 ## Commit #0052 — Generative Drum Fills
 
 ### Added

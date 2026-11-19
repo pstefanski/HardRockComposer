@@ -172,6 +172,43 @@ retirée par un tirage déterministe basé sur `structure_seed` : le même seed
 donne toujours le même morceau, un autre seed donne une autre variante.
 Au moins une section doit être obligatoire (sans `chance`).
 
+### Arrangement d'une section
+
+Une section peut préciser comment elle se joue :
+
+```lua
+{
+    id = "pre_chorus_1",
+    bars = 4,
+    energy = { from = 0.65, to = 0.9 },   -- rampe : de la première à la dernière mesure
+    feel = "half_time",                   -- ou "double_time"
+    hits = {                              -- breaks joués par tout le groupe
+        { bar = 4, positions = {0, 6}, choke = true }
+    },
+    ending = "ring",                      -- dernière mesure : "hit", "ring" ou "choke"
+    patterns = { drums = { groove = "verse", lift = "chorus" } }
+}
+```
+
+- **Rampe d'énergie** : les vélocités de la batterie et de la basse suivent
+  la rampe mesure par mesure, l'automation monte en pente jusqu'à la fin de
+  la section et les transitions par défaut comparent la fin de la section au
+  début de la suivante (`Core/Energy.lua`). La fenêtre modifie le début de
+  la rampe et garde son écart.
+- **Lift** : un second groove prend la deuxième moitié de la section, par
+  exemple pour faire monter un pré-refrain.
+- **Feel** : en `half_time`, le backbeat passe au milieu de la mesure et la
+  grosse caisse le laisse libre ; en `double_time`, la grosse caisse joue
+  chaque temps et la caisse claire entre les temps (dernier triolet en 12/8).
+  Réservé aux grooves générés.
+- **Breaks** (`Core/Breaks.lua`) : sur chaque coup, crash (étouffé avec
+  `choke`) et grosse caisse, rien d'autre dans la mesure ; la basse joue la
+  fondamentale sur les mêmes coups. Le guide d'accords affiche « (break) ».
+- **Fin** : la dernière mesure joue un seul coup sur le premier temps
+  (crash, grosse caisse, caisse claire et tom basse), après un court fill.
+  `ring` laisse sonner le crash et la basse, `hit` les coupe vite, `choke`
+  étouffe le crash. Le guide d'accords affiche « (end) ».
+
 ### Accords et basse
 
 Une section peut déclarer sa grille :
@@ -601,6 +638,8 @@ Chaque module possède une responsabilité unique.
 | Bass | Ligne de basse MIDI |
 | ChordGuide | Piste de grille d'accords |
 | Automation | Enveloppes pilotées par l'énergie |
+| Energy | Énergie d'une section, rampes |
+| Breaks | Coups d'ensemble et fins de morceau |
 | PresetStore | Lecture et écriture des états de plugins dans `Presets/` |
 | PresetExport | Export des presets HRC chargés |
 | Session | Choix de l'utilisateur, application au style, sauvegarde |

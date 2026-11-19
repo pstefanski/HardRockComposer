@@ -100,13 +100,14 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Transitions déclaratives** : `none`, `pickup`, `fill`, `big`, `build` (roulement avant un refrain), modifiables dans l'onglet Sections.
 - ✅ **Écoute dans REAPER** : fills, roulements et arrivées dans EZdrummer.
 
-## Sprint 13 — Arrangement du morceau (v0.13) ⬜
+## Sprint 13 — Arrangement du morceau (v0.13) 🚧
 
-- ⬜ **Énergie évolutive** : rampe `energy = { from, to }` sur les vélocités, la densité du groove et l'automation.
-- ⬜ **Breaks et coups d'ensemble** (`hits`) joués par la batterie et la basse, affichés dans le guide d'accords.
-- ⬜ **Feels** `half_time` et `double_time` par section.
-- ⬜ **Vraies fins** : `ending = "hit" | "ring" | "choke"`.
-- ⬜ **Structures enrichies** : pré-refrain et pont pour le Hard Rock, breakdown ou stop-time selon le style.
+- ✅ **Énergie évolutive** : rampe `energy = { from, to }` sur les vélocités, la densité du groove et l'automation.
+- ✅ **Breaks et coups d'ensemble** (`hits`) joués par la batterie et la basse, affichés dans le guide d'accords.
+- ✅ **Feels** `half_time` et `double_time` par section.
+- ✅ **Vraies fins** : `ending = "hit" | "ring" | "choke"`.
+- ✅ **Structures enrichies** : pré-refrain et pont pour le Hard Rock, breakdown ou stop-time selon le style.
+- ⬜ **Écoute dans REAPER** : rampes, half-time, breaks et fins.
 
 ## Sprint 14 — Basse plus vivante (v0.14) ⬜
 
