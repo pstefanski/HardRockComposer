@@ -191,6 +191,18 @@ Drums.grooves = {
         ghosts = { positions = {7, 15, 9, 1}, chance = 0.35, velocity = 34, max = 2 }
     },
 
+    -- Quarter notes on the semi-open hi-hat, kicks pushing to the chorus.
+    pre_chorus = {
+        phrase = 2,
+        pulse = { voice = "semi_open_hat", every = 4, velocity = 92, accent = 100 },
+        kick = {
+            positions = {0, 8}, velocity = 114,
+            options = { {6, 0.5, 98}, {10, 0.5, 98}, {14, 0.3, 96} }
+        },
+        snare = { positions = {4, 12}, velocity = 116 },
+        opening = { voice = "crash", velocity = 118 }
+    },
+
     -- Washy semi-open hi-hat, rimshots, crash on the first bar.
     chorus = {
         phrase = 4,

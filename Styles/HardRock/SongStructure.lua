@@ -17,11 +17,26 @@ local SongStructure = {{
     bars = 16,
     color = "verse",
     energy = 0.6,
-    transition = "big",
-
     patterns = {
         drums = {
             groove = "verse"
+        }
+    }
+}, {
+    -- The energy rises to the chorus; the drums build up on the snare.
+    id = "pre_chorus_1",
+    name = "Pre-Chorus 1",
+    chords = {"C5", "D5", "C5", "D5"},
+    bars = 4,
+    color = "pre_chorus",
+    energy = {
+        from = 0.65,
+        to = 0.9
+    },
+    transition = "build",
+    patterns = {
+        drums = {
+            groove = "pre_chorus"
         }
     }
 }, {
@@ -31,13 +46,11 @@ local SongStructure = {{
     bars = 8,
     color = "chorus",
     energy = 1.0,
-
     patterns = {
         drums = {
             groove = "chorus"
         }
     }
-
 }, {
     id = "verse_2",
     name = "Verse 2",
@@ -45,11 +58,25 @@ local SongStructure = {{
     bars = 16,
     color = "verse",
     energy = 0.6,
-    transition = "build",
-
     patterns = {
         drums = {
             groove = "verse"
+        }
+    }
+}, {
+    id = "pre_chorus_2",
+    name = "Pre-Chorus 2",
+    chords = {"C5", "D5", "C5", "D5"},
+    bars = 4,
+    color = "pre_chorus",
+    energy = {
+        from = 0.65,
+        to = 0.9
+    },
+    transition = "build",
+    patterns = {
+        drums = {
+            groove = "pre_chorus"
         }
     }
 }, {
@@ -65,12 +92,35 @@ local SongStructure = {{
         }
     }
 }, {
+    -- Optional: half time, ending on band hits before the solo.
+    id = "bridge",
+    name = "Bridge",
+    chords = {"C5", "C5", "D5", "D5"},
+    bars = 8,
+    color = "bridge",
+    energy = 0.7,
+    chance = 0.5,
+    feel = "half_time",
+    hits = {{
+        bar = 8,
+        positions = {0, 6, 12},
+        choke = true
+    }},
+    patterns = {
+        drums = {
+            groove = "verse"
+        }
+    }
+}, {
     id = "solo",
     name = "Solo",
     chords = {"E5", "G5", "A5", "E5"},
     bars = 16,
     color = "solo",
-    energy = 0.9,
+    energy = {
+        from = 0.8,
+        to = 1.0
+    },
     patterns = {
         drums = {
             groove = "solo"
@@ -83,6 +133,7 @@ local SongStructure = {{
     bars = 8,
     color = "outro",
     energy = 1.0,
+    ending = "ring",
     patterns = {
         drums = {
             groove = "outro"

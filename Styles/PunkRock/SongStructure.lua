@@ -69,7 +69,10 @@ local SongStructure = {{
     color = "bridge",
     energy = 0.7,
     chance = 0.5,
-    transition = "big",
+    hits = {{
+        bar = 8,
+        positions = {0, 4, 8}
+    }},
     patterns = {
         drums = {
             groove = "bridge"
@@ -108,8 +111,11 @@ local SongStructure = {{
     bars = 1,
     color = "outro",
     energy = 1.0,
+    ending = "hit",
     patterns = {
-        drums = "pk_ending"
+        drums = {
+            groove = "chorus"
+        }
     }
 }}
 

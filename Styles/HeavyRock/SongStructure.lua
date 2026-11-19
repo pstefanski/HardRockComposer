@@ -105,6 +105,7 @@ local SongStructure = {{
     bars = 4,
     color = "outro",
     energy = 1.0,
+    ending = "choke",
     patterns = {
         drums = {
             groove = "outro"

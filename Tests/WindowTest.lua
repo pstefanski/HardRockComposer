@@ -133,7 +133,7 @@ Test.Case("Window: Generate builds the project and saves the choices", function(
     Frame()
     Test.True(window.result.ok, window.result.message)
     Test.Equal(state.bpm, 150)
-    Test.True(fake:HasText("Generated 7 sections."))
+    Test.True(fake:HasText("Generated 10 sections."))
     Test.True(fake:HasText("Plugins: 26 loaded, 0 substituted, 0 missing"))
     Test.True(state.extState["HardRockComposer/session.HardRock"]:find("tempo=150", 1, true) ~= nil)
 end)

@@ -68,14 +68,6 @@ do
     Pattern("pk_bridge", "Bridge Floor Tom", notes)
 end
 
-do
-    local notes = {}
-    Add(notes, D.crash, 0, 127, 4)
-    Add(notes, D.kick, 0, 124)
-    Add(notes, D.snare, 0, 120)
-    Pattern("pk_ending", "Ending Hit", notes)
-end
-
 Pattern("pk_fill_snare", "Snare Sixteenths", {
     Note(D.snare, 12, 104),
     Note(D.snare, 13, 108),

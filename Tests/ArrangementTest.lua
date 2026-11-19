@@ -141,7 +141,14 @@ Test.Case("Energy: the automation slopes along a ramp", function()
     end)
     local state, context = Build(style)
     local points = Track(state, "Drum Bus").envelopes.Volume.points
-    Test.Equal(#points, #context.song + 1, "one more point for the ramp")
+    local ramps = 0
+    for _, section in ipairs(context.song) do
+        if Energy.IsRamp(section) then
+            ramps = ramps + 1
+        end
+    end
+    Test.True(ramps >= 1)
+    Test.Equal(#points, #context.song + ramps, "one more point for each ramp")
     -- Points: intro, verse start (linear), verse end, chorus...
     Test.Equal(points[2].shape, 0, "linear slope")
     Test.Near(points[2].value, 10 ^ (-1.5 / 20), 1e-9)

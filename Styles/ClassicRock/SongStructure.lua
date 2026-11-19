@@ -77,7 +77,10 @@ local SongStructure = {{
     chords = {"A", "G", "D", "A"},
     bars = 16,
     color = "solo",
-    energy = 0.85,
+    energy = {
+        from = 0.75,
+        to = 0.95
+    },
     patterns = {
         drums = {
             groove = "solo"
@@ -113,13 +116,13 @@ local SongStructure = {{
     id = "outro",
     name = "Outro",
     chords = {"A"},
-    bars = 2,
+    bars = 1,
     color = "outro",
     energy = 1.0,
+    ending = "ring",
     patterns = {
         drums = {
-            opening = "cr_ending",
-            primary = "cr_rest"
+            groove = "chorus"
         }
     }
 }}

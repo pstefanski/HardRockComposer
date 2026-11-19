@@ -125,7 +125,8 @@ Test.Case("Styles: Hard Rock hands over with generated fills and arrival crashes
     local K = require("DrumKit").notes
     local items = ItemsOn(state, "EZD MIDI")
     Test.Equal(context.song[2].id, "verse_1")
-    Test.Equal(context.song[3].id, "chorus_1")
+    Test.Equal(context.song[3].id, "pre_chorus_1")
+    Test.Equal(context.song[4].id, "chorus_1")
 
     -- The intro (energy 0.3) jumps to the verse (0.6): a whole-bar fill,
     -- without hi-hat, then a crash and a kick on the first beat of the verse.
@@ -140,21 +141,46 @@ Test.Case("Styles: Hard Rock hands over with generated fills and arrival crashes
     Test.True(HasNoteAt(verse, K.kick, 0))
     Test.True(not HasNoteAt(verse, K.closed_hat, 0), "the crash replaces the hi-hat")
 
-    -- The chorus after the next fill lands on the other crash.
+    -- The pre-chorus after the next fill lands on the other crash.
     Test.True(HasNoteAt(items[3], K.crash_1, 0), "crashes alternate")
 
-    -- Verse 2 builds up to the chorus on the snare.
-    local verse2 = items[4]
-    Test.Equal(context.song[4].id, "verse_2")
+    -- The pre-chorus builds up to the chorus on the snare.
+    local pre = items[3]
     local snares = 0
-    local lastVerseBar = (context.song[4].bars - 1) * 4 * PPQ
-    for _, note in ipairs(verse2.take.notes) do
-        if note.startPPQ >= lastVerseBar and note.pitch == K.snare then
+    local lastPreBar = (context.song[3].bars - 1) * 4 * PPQ
+    for _, note in ipairs(pre.take.notes) do
+        if note.startPPQ >= lastPreBar and note.pitch == K.snare then
             snares = snares + 1
         end
     end
     Test.True(snares >= 12, "a snare build over the last bar (" .. snares .. " snares)")
+    Test.True(HasNoteAt(items[4], K.crash, 0), "the chorus lands on a crash")
 end)
+
+for _, entry in ipairs(StyleLoader.Available()) do
+
+    Test.Case("Styles: " .. entry.id .. " ends on a single hit", function()
+        local style = Load(entry.id, function(s)
+            s.settings.humanization.enabled = false
+        end)
+        local state, context = Build(style)
+        local last = context.song[#context.song]
+        Test.True(last.ending ~= nil, "the last section declares its ending")
+        local items = ItemsOn(state, "EZD MIDI")
+        local drums = items[#context.song]
+        local qnPerBar = Timing.QNPerBar(style.settings)
+        local lastBar = (last.bars - 1) * qnPerBar * PPQ
+        local hits = 0
+        for _, note in ipairs(drums.take.notes) do
+            if note.startPPQ >= lastBar then
+                Test.Equal(note.startPPQ, lastBar, "nothing after the hit")
+                hits = hits + 1
+            end
+        end
+        Test.True(hits >= 3, "crash, kick and snare")
+    end)
+
+end
 
 Test.Case("Styles: an unknown style lists the available ones", function()
     Test.Raises(function() StyleLoader.Load("Polka") end, "Unknown style 'Polka' (available: HardRock, ClassicRock")
