@@ -1078,6 +1078,10 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
                     report:Add(where, "unknown drum groove '" .. tostring(drums.groove) .. "'")
                 end
 
+                if section.feel ~= nil and not DrumGroove.FEELS[section.feel] then
+                    report:Add(where, "unknown feel '" .. tostring(section.feel) .. "' (half_time or double_time)")
+                end
+
                 if drums.lift ~= nil and not grooves[drums.lift] then
                     report:Add(where, "unknown lift groove '" .. tostring(drums.lift) .. "'")
                 end
@@ -1100,6 +1104,10 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
                 report:Add(where, "patterns.drums must be a pattern id or a table")
 
+            end
+
+            if section.feel ~= nil and not (type(drums) == "table" and drums.groove ~= nil) then
+                report:Add(where, "feel needs a generated groove (drums.groove)")
             end
 
             local transition = Transitions.Resolve(section, structure[index + 1], generated)

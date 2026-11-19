@@ -469,10 +469,156 @@ function DrumGroove.Phrase(name, groove, drumSeed, settings)
 
 end
 
+--------------------------------------------------
+-- Feels
+--
+-- A section can play its groove in half time (one backbeat, in the middle
+-- of the bar) or in double time (kick on every beat, snare between):
+--
+--     feel = "half_time" | "double_time"
+--------------------------------------------------
+
+DrumGroove.FEELS = {
+    half_time = true,
+    double_time = true
+}
+
+local function DeepCopy(value)
+
+    if type(value) ~= "table" then
+        return value
+    end
+
+    local copy = {}
+
+    for key, item in pairs(value) do
+        copy[key] = DeepCopy(item)
+    end
+
+    return copy
+
+end
+
+local function Without(list, position)
+
+    local result = {}
+
+    for _, item in ipairs(list or {}) do
+
+        local at = type(item) == "table" and item[1] or item
+
+        if at ~= position then
+            table.insert(result, item)
+        end
+
+    end
+
+    return result
+
+end
+
+-- Returns the rules of `groove` played with `feel`.
+function DrumGroove.WithFeel(groove, feel, context)
+
+    local copy = DeepCopy(groove)
+    local barLength, beatLength = context.barLength, context.beatLength
+
+    if feel == "half_time" then
+
+        local backbeat = barLength // 2
+
+        if copy.snare then
+            copy.snare.positions = {backbeat}
+            copy.snare.every = nil
+            copy.snare.from = nil
+        end
+
+        if copy.kick then
+            copy.kick.positions = Without(DrumGroove.Positions(copy.kick, barLength), backbeat)
+            copy.kick.every = nil
+            copy.kick.from = nil
+            copy.kick.options = Without(copy.kick.options, backbeat)
+        end
+
+        if copy.ghosts then
+            copy.ghosts.positions = Without(copy.ghosts.positions, backbeat)
+        end
+
+    elseif feel == "double_time" then
+
+        -- Between two beats: the "and" (straight) or the last triplet (12/8).
+        local offset = beatLength % 3 == 0 and beatLength * 2 // 3 or beatLength // 2
+
+        local kicks, snares = {}, {}
+
+        for beat = 0, barLength - 1, beatLength do
+            table.insert(kicks, beat)
+            table.insert(snares, beat + offset)
+        end
+
+        copy.kick = copy.kick or {
+            velocity = 112
+        }
+        copy.kick.positions = kicks
+        copy.kick.every = nil
+        copy.kick.from = nil
+        copy.kick.options = nil
+
+        copy.snare = copy.snare or {
+            velocity = 114
+        }
+        copy.snare.positions = snares
+        copy.snare.every = nil
+        copy.snare.from = nil
+
+        copy.ghosts = nil
+
+    end
+
+    return copy
+
+end
+
+-- Phrase of groove `name` played with `feel` (nil: as written). The
+-- phrases with a feel are made on first use and kept in the registry.
+function DrumGroove.Get(registry, name, feel)
+
+    local phrase = registry.grooves and registry.grooves[name]
+
+    if not phrase or not feel then
+        return phrase
+    end
+
+    local key = name .. "@" .. feel
+
+    if not registry.grooves[key] then
+
+        local rules = registry.grooveRules[name]
+        local settings = registry.grooveSettings
+
+        local _, beatLength = Timing.Beats(settings)
+
+        local barLength = Timing.QNPerBar(settings) * 4
+
+        local variant = DrumGroove.WithFeel(rules, feel, {
+            barLength = math.tointeger(barLength) or barLength,
+            beatLength = math.tointeger(beatLength) or beatLength
+        })
+
+        registry.grooves[key] = DrumGroove.Phrase(key, variant, settings.drum_seed, settings)
+
+    end
+
+    return registry.grooves[key]
+
+end
+
 -- Generates the phrase of every groove into context.registry.grooves.
 function DrumGroove.Apply(grooves, context, settings)
 
     context.registry.grooves = context.registry.grooves or {}
+    context.registry.grooveRules = grooves or {}
+    context.registry.grooveSettings = settings
 
     for name, groove in pairs(grooves or {}) do
         context.registry.grooves[name] = DrumGroove.Phrase(name, groove, settings.drum_seed, settings)

@@ -206,3 +206,94 @@ Test.Case("Energy: editing the start of a ramp in the window keeps its span", fu
     Test.Equal(applied.structure[2].energy.from, 0.6)
     Test.Near(applied.structure[2].energy.to, 0.9, 1e-9)
 end)
+
+--------------------------------------------------
+-- Feels
+--------------------------------------------------
+
+local function Positions(pattern, pitch)
+    local positions = {}
+    for _, note in ipairs(pattern.notes) do
+        if note.pitch == pitch then
+            table.insert(positions, note.position)
+        end
+    end
+    table.sort(positions)
+    return table.concat(positions, ",")
+end
+
+local function Registry(timeSignature)
+    local style = Load("HardRock")
+    local context = {
+        registry = {
+            patterns = {}
+        }
+    }
+    local settings = Test.DeepCopy(style.settings)
+    if timeSignature then
+        settings.beats_per_bar, settings.beat_unit = timeSignature[1], timeSignature[2]
+    end
+    require("DrumGroove").Apply(style.grooves, context, settings)
+    return context.registry
+end
+
+Test.Case("Feel: half time moves the backbeat to the middle of the bar", function()
+    local DrumGroove = require("DrumGroove")
+    local registry = Registry()
+    local phrase = DrumGroove.Get(registry, "verse", "half_time")
+    Test.Equal(phrase.name, "verse@half_time")
+    Test.Equal(DrumGroove.Get(registry, "verse", "half_time"), phrase, "kept in the registry")
+    for _, bar in ipairs(phrase.bars) do
+        local backbeats = {}
+        for _, note in ipairs(bar.notes) do
+            if (note.pitch == K.snare or note.pitch == K.snare_rimshot) and note.velocity >= 60 then
+                table.insert(backbeats, note.position)
+            end
+        end
+        Test.Equal(table.concat(backbeats, ","), "8", "one backbeat (ghost notes aside)")
+        Test.True(not Positions(bar, K.kick):find("^8") and not Positions(bar, K.kick):find(",8,"),
+            "no kick on the backbeat")
+        Test.True(Positions(bar, K.closed_hat) ~= "" or Positions(bar, K.open_hat) ~= "", "the pulse goes on")
+    end
+    Test.Equal(DrumGroove.Get(registry, "verse"), registry.grooves.verse, "no feel: the groove as written")
+end)
+
+Test.Case("Feel: double time puts the kick on every beat and the snare in between", function()
+    local DrumGroove = require("DrumGroove")
+    local bar = DrumGroove.Get(Registry(), "verse", "double_time").bars[1]
+    Test.Equal(Positions(bar, K.kick), "0,4,8,12")
+    Test.Equal(Positions(bar, K.snare), "2,6,10,14")
+
+    local triplet = DrumGroove.Get(Registry({12, 8}), "verse", "double_time").bars[1]
+    Test.Equal(Positions(triplet, K.kick), "0,6,12,18")
+    Test.Equal(Positions(triplet, K.snare), "4,10,16,22")
+end)
+
+Test.Case("Feel: a section in half time is generated and validated", function()
+    local style = Load("HardRock", function(s)
+        Quiet(s)
+        Section(s, "solo").feel = "half_time"
+    end)
+    local state, context = Build(style)
+    local index = SectionIndex(context, "solo")
+    local solo = ItemsOn(state, "EZD MIDI")[index]
+    Test.True(NoteAt(solo, K.snare, 6 * PPQ) ~= nil, "snare on beat 3 of bar 2")
+    Test.True(NoteAt(solo, K.snare, 5 * PPQ) == nil, "nothing on beat 2")
+
+    local broken = Load("HardRock", function(s)
+        Section(s, "solo").feel = "triple_time"
+        s.structure[1].patterns.drums = {primary = "intro_toms"}
+        s.structure[1].feel = "half_time"
+    end)
+    local errors = Validator.Validate({
+        layout = broken.layout,
+        structure = broken.structure,
+        patternSets = broken.patternSets,
+        grooves = broken.grooves,
+        fills = broken.fills,
+        settings = broken.settings,
+        palette = require("ColorsPalette")
+    })
+    Test.Contains(errors, "section 'solo': unknown feel 'triple_time' (half_time or double_time)")
+    Test.Contains(errors, "section 'intro': feel needs a generated groove (drums.groove)")
+end)

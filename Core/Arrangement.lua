@@ -147,7 +147,7 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
     local function GrooveNamed(name)
 
-        local phrase = registry.grooves and registry.grooves[name]
+        local phrase = DrumGroove.Get(registry, name, section.feel)
 
         if not phrase then
             error("Unknown drum groove: " .. tostring(name))
