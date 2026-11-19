@@ -8,6 +8,7 @@ local DrumGroove = require("DrumGroove")
 local DrumKit = require("DrumKit")
 local DrumFill = require("DrumFill")
 local Energy = require("Energy")
+local Breaks = require("Breaks")
 
 --------------------------------------------------
 -- Writes the drum MIDI of every section.
@@ -30,6 +31,9 @@ local Energy = require("Energy")
 --     patterns = { drums = { primary = "...", variation = "...", opening = "..." } }
 --
 -- With patterns, the variation plays every fourth bar.
+--
+-- Fills and transitions come from DrumFill; the bars of a break or of the
+-- ending play the hits of Breaks instead of the groove.
 --------------------------------------------------
 
 local Arrangement = {}
@@ -248,6 +252,31 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
         end
 
+        -- The last hit of the song comes after a fill.
+        local before = section.bars - 1
+
+        if section.ending and before >= 1 and not fills[before] and not builds[before] then
+
+            local generator = DrumFill.Generator(setup.seed, section.id, before)
+
+            fills[before] = DrumFill.Fill(rules, setup.timing, generator, math.min(2, setup.timing.count))
+
+        end
+
+    end
+
+    -- Breaks (hits and ending) take their whole bar.
+    local breaks = {}
+
+    for bar = 1, section.bars do
+
+        breaks[bar] = Breaks.At(section, bar)
+
+        if breaks[bar] then
+            fills[bar] = nil
+            builds[bar] = nil
+        end
+
     end
 
     --------------------------------------------------
@@ -308,7 +337,11 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
         end
 
-        if builds[bar] then
+        if breaks[bar] then
+
+            pattern = Breaks.DrumPattern(breaks[bar], rules, setup.timing.barLength, state)
+
+        elseif builds[bar] then
 
             pattern = builds[bar]
 

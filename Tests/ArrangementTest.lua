@@ -297,3 +297,120 @@ Test.Case("Feel: a section in half time is generated and validated", function()
     Test.Contains(errors, "section 'solo': unknown feel 'triple_time' (half_time or double_time)")
     Test.Contains(errors, "section 'intro': feel needs a generated groove (drums.groove)")
 end)
+
+--------------------------------------------------
+-- Breaks and endings
+--------------------------------------------------
+
+local function NotesBetween(item, fromPPQ, toPPQ)
+    local notes = {}
+    for _, note in ipairs(item.take.notes) do
+        if note.startPPQ >= fromPPQ - 1e-6 and note.startPPQ < toPPQ - 1e-6 then
+            table.insert(notes, note)
+        end
+    end
+    return notes
+end
+
+local function ChordTexts(state)
+    local texts = {}
+    for _, item in ipairs(Track(state, "Chords").textItems or {}) do
+        table.insert(texts, item.info.P_NOTES)
+    end
+    return texts
+end
+
+Test.Case("Breaks: the band plays the hits together and stops in between", function()
+    local style = Load("HardRock", function(s)
+        Quiet(s)
+        Section(s, "verse_1").hits = {{
+            bar = 4,
+            positions = {0, 6},
+            choke = true
+        }}
+    end)
+    local state, context = Build(style)
+    local index = SectionIndex(context, "verse_1")
+    local bar = 3 * 4 * PPQ
+
+    local drums = NotesBetween(ItemsOn(state, "EZD MIDI")[index], bar, bar + 4 * PPQ)
+    local pitches = {}
+    for _, note in ipairs(drums) do
+        Test.True(note.startPPQ == bar or note.startPPQ == bar + 1.5 * PPQ, "only the hits")
+        pitches[note.pitch] = (pitches[note.pitch] or 0) + 1
+    end
+    Test.Equal(pitches[K.kick], 2)
+    Test.Equal((pitches[K.crash_2_muted] or 0) + (pitches[K.crash_1_muted] or 0), 2, "choked crashes")
+
+    local bass = NotesBetween(ItemsOn(state, "Bass MIDI")[index], bar, bar + 4 * PPQ)
+    Test.Equal(#bass, 2)
+    Test.Equal(bass[1].startPPQ, bar)
+    Test.Equal(bass[2].startPPQ, bar + 1.5 * PPQ)
+    Test.True(bass[1].endPPQ - bass[1].startPPQ <= PPQ / 4 + 1e-6, "choked: short note")
+
+    local texts = ChordTexts(state)
+    Test.True(table.concat(texts, "|"):find("A5 (break)", 1, true) ~= nil, "the chord guide shows the break")
+end)
+
+Test.Case("Breaks: the song ends on a ringing hit after a fill", function()
+    local style = Load("HardRock", function(s)
+        Quiet(s)
+        Section(s, "outro").ending = "ring"
+    end)
+    local state, context = Build(style)
+    local index = SectionIndex(context, "outro")
+    local outro = context.song[index]
+    local lastBar = (outro.bars - 1) * 4 * PPQ
+
+    local drums = ItemsOn(state, "EZD MIDI")[index]
+    local last = NotesBetween(drums, lastBar, outro.bars * 4 * PPQ)
+    for _, note in ipairs(last) do
+        Test.Equal(note.startPPQ, lastBar, "one hit on the first beat")
+    end
+    local hit = {}
+    for _, note in ipairs(last) do
+        hit[note.pitch] = note
+    end
+    Test.True(hit[K.kick] and hit[K.snare] and hit[K.floor_tom], "kick, snare and floor tom")
+    local crash = hit[K.crash] or hit[K.crash_1]
+    Test.True(crash ~= nil and crash.endPPQ - crash.startPPQ >= 3.9 * PPQ, "the crash rings")
+
+    local before = NotesBetween(drums, lastBar - 2 * PPQ, lastBar)
+    local toms = 0
+    for _, note in ipairs(before) do
+        Test.True(note.pitch ~= K.crash and note.pitch ~= K.ride, "a fill before the hit")
+        toms = toms + 1
+    end
+    Test.True(toms > 0)
+
+    local bass = NotesBetween(ItemsOn(state, "Bass MIDI")[index], lastBar, outro.bars * 4 * PPQ)
+    Test.Equal(#bass, 1)
+    Test.True(bass[1].endPPQ - bass[1].startPPQ >= 3.9 * PPQ, "the bass holds the last note")
+
+    local texts = ChordTexts(state)
+    Test.True(texts[#texts]:find("(end)", 1, true) ~= nil)
+end)
+
+Test.Case("Breaks: the validator checks hits and endings", function()
+    local style = Load("HardRock", function(s)
+        Section(s, "outro").ending = "fade"
+        Section(s, "verse_1").hits = {{
+            bar = 40,
+            positions = {16},
+            choke = "yes"
+        }}
+    end)
+    local errors = Validator.Validate({
+        layout = style.layout,
+        structure = style.structure,
+        patternSets = style.patternSets,
+        grooves = style.grooves,
+        fills = style.fills,
+        settings = style.settings,
+        palette = require("ColorsPalette")
+    })
+    Test.Contains(errors, "section 'outro': unknown ending 'fade' (hit, ring or choke)")
+    Test.Contains(errors, "section 'verse_1' hit #1: bar must be between 1 and the number of bars of the section")
+    Test.Contains(errors, "section 'verse_1' hit #1: position 16 is outside the bar (0 to 15)")
+    Test.Contains(errors, "section 'verse_1' hit #1: choke must be true or false")
+end)
