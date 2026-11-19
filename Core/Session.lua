@@ -1,6 +1,7 @@
 local Reaper = require("Reaper")
 local Harmony = require("Harmony")
 local Serialize = require("Serialize")
+local Energy = require("Energy")
 
 --------------------------------------------------
 -- The user's choices for a style, edited in the window and remembered
@@ -78,7 +79,7 @@ local function DefaultSections(style)
             source = section.id,
             name = section.name,
             bars = section.bars,
-            energy = section.energy or 1,
+            energy = Energy.Start(section),
             play = section.chance ~= nil and "seed" or "always",
             transition = "auto"
         })
@@ -185,7 +186,7 @@ function Session.Normalize(style, options)
                     name = type(entry.name) == "string" and entry.name ~= "" and entry.name or source.name,
                     bars = math.type(entry.bars) == "integer" and entry.bars >= 1 and entry.bars or source.bars,
                     energy = IsNumber(entry.energy) and entry.energy >= 0 and entry.energy <= 1 and entry.energy or
-                        (source.energy or 1),
+                        Energy.Start(source),
                     play = Contains(Session.PLAY, entry.play) and entry.play or "always",
                     transition = Contains(Session.TRANSITIONS, entry.transition) and entry.transition or "auto"
                 }
@@ -274,7 +275,8 @@ function Session.Apply(style, options)
             section.id = UniqueId(source.id, used)
             section.name = entry.name
             section.bars = entry.bars
-            section.energy = entry.energy
+            -- A ramp keeps its span from the edited start.
+            section.energy = Energy.WithStart(source.energy, entry.energy)
 
             if entry.play == "always" then
                 section.chance = nil

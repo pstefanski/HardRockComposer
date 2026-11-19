@@ -31,6 +31,7 @@ local suites = {
     "TransitionsTest",
     "DrumGrooveTest",
     "DrumFillTest",
+    "ArrangementTest",
     "SongTest",
     "ValidatorTest",
     "BuildTest",

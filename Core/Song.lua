@@ -67,7 +67,13 @@ function Song.Apply(structure, context, settings)
 
                 chord_bars = section.chord_bars,
 
-                transition = section.transition
+                transition = section.transition,
+
+                feel = section.feel,
+
+                hits = section.hits,
+
+                ending = section.ending
 
             }
 

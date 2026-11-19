@@ -3,6 +3,7 @@ local Timing = require("Timing")
 local MidiWriter = require("MidiWriter")
 local Harmony = require("Harmony")
 local Arrangement = require("Arrangement")
+local Energy = require("Energy")
 local MidiNotes = require("Patterns.MidiNotes")
 
 --------------------------------------------------
@@ -183,7 +184,6 @@ function Bass.Apply(context, settings)
             })
 
             local feel = {
-                energy = section.energy or 1,
                 humanization = settings.humanization,
                 swing = settings.swing
             }
@@ -202,6 +202,8 @@ function Bass.Apply(context, settings)
                     bars = 1,
                     notes = BarNotes(section, bar, hits, options, qnPerBar, barLength)
                 }
+
+                feel.energy = Energy.At(section, bar)
 
                 MidiWriter.WritePattern(take, pattern, startQN + (bar - 1) * qnPerBar, qnPerBar, feel)
 

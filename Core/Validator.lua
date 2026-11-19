@@ -1030,8 +1030,18 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
         CheckColor(report, where, section.color, palette)
 
-        if section.energy ~= nil and (type(section.energy) ~= "number" or section.energy < 0 or section.energy > 1) then
+        local energy = section.energy
+
+        if type(energy) == "table" then
+
+            if not IsChance(energy.from) or not IsChance(energy.to) then
+                report:Add(where, "energy ramp must be { from, to } between 0 and 1")
+            end
+
+        elseif energy ~= nil and not IsChance(energy) then
+
             report:Add(where, "energy must be between 0 and 1")
+
         end
 
         if section.chance == nil then
@@ -1066,6 +1076,10 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
                 if not grooves[drums.groove] then
                     report:Add(where, "unknown drum groove '" .. tostring(drums.groove) .. "'")
+                end
+
+                if drums.lift ~= nil and not grooves[drums.lift] then
+                    report:Add(where, "unknown lift groove '" .. tostring(drums.lift) .. "'")
                 end
 
                 if drums.primary ~= nil or drums.variation ~= nil or drums.opening ~= nil then
