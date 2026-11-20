@@ -195,6 +195,10 @@ Une section peut préciser comment elle se joue :
   la section et les transitions par défaut comparent la fin de la section au
   début de la suivante (`Core/Energy.lua`). La fenêtre modifie le début de
   la rampe et garde son écart.
+- **Choix de groove** : `groove` (comme `lift`) accepte une liste,
+  `groove = { "intro_toms", "intro_hats", "intro_ride" }`. Le seed de
+  batterie en tire un ; deux sections qui proposent la même liste jouent le
+  même groove (`DrumGroove.Choose`).
 - **Lift** : un second groove prend la deuxième moitié de la section, par
   exemple pour faire monter un pré-refrain.
 - **Feel** : en `half_time`, le backbeat passe au milieu de la mesure et la

@@ -579,6 +579,25 @@ function DrumGroove.WithFeel(groove, feel, context)
 
 end
 
+-- Name of the groove a section plays. A section can offer several
+-- grooves, one of which is drawn with the drum seed:
+--
+--     drums = { groove = { "intro_toms", "intro_hats", "intro_ride" } }
+--
+-- The draw only depends on the seed and the list, so sections offering
+-- the same list play the same groove.
+function DrumGroove.Choose(names, drumSeed)
+
+    if type(names) ~= "table" then
+        return names
+    end
+
+    local generator = Random.New(DrumGroove.Seed(drumSeed, table.concat(names, "|")))
+
+    return names[generator:Int(1, #names)]
+
+end
+
 -- Phrase of groove `name` played with `feel` (nil: as written). The
 -- phrases with a feel are made on first use and kept in the registry.
 function DrumGroove.Get(registry, name, feel)

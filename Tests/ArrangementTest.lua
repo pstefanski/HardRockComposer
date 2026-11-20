@@ -421,3 +421,54 @@ Test.Case("Breaks: the validator checks hits and endings", function()
     Test.Contains(errors, "section 'verse_1' hit #1: position 16 is outside the bar (0 to 15)")
     Test.Contains(errors, "section 'verse_1' hit #1: choke must be true or false")
 end)
+
+--------------------------------------------------
+-- Grooves to choose from
+--------------------------------------------------
+
+local DrumGroove = require("DrumGroove")
+
+Test.Case("Grooves: a section draws one groove of a list with the drum seed", function()
+    local names = {"intro_toms", "intro_hats", "intro_ride"}
+    Test.Equal(DrumGroove.Choose("verse", 7), "verse", "a single groove is kept")
+    Test.Equal(DrumGroove.Choose(names, 7), DrumGroove.Choose(names, 7), "same seed, same groove")
+
+    local drawn = {}
+    for seed = 1, 20 do
+        drawn[DrumGroove.Choose(names, seed)] = true
+    end
+    Test.True(drawn.intro_toms and drawn.intro_hats and drawn.intro_ride, "every groove comes out")
+end)
+
+Test.Case("Grooves: the Hard Rock intro does not always start on the toms", function()
+    local starts = {}
+    for seed = 1, 8 do
+        local style = Load("HardRock", function(s)
+            Quiet(s)
+            s.settings.drum_seed = seed
+        end)
+        local state = Build(style)
+        local intro = ItemsOn(state, "EZD MIDI")[1]
+        local toms = NoteAt(intro, K.floor_tom, 0) ~= nil
+        starts[toms and "toms" or "other"] = true
+    end
+    Test.True(starts.toms and starts.other, "the toms are one intro among others")
+end)
+
+Test.Case("Grooves: the validator checks every groove of a list", function()
+    local style = Load("HardRock", function(s)
+        s.structure[1].patterns.drums = {groove = {"intro_toms", "intro_harp"}}
+        Section(s, "verse_1").patterns.drums = {groove = {}}
+    end)
+    local errors = Validator.Validate({
+        layout = style.layout,
+        structure = style.structure,
+        patternSets = style.patternSets,
+        grooves = style.grooves,
+        fills = style.fills,
+        settings = style.settings,
+        palette = require("ColorsPalette")
+    })
+    Test.Contains(errors, "section 'intro': unknown drum groove 'intro_harp'")
+    Test.Contains(errors, "section 'verse_1': drum groove list is empty")
+end)

@@ -8,7 +8,7 @@ local SongStructure = {{
     transition = "big",
     patterns = {
         drums = {
-            groove = "intro"
+            groove = { "intro_toms", "intro_crash" }
         }
     }
 }, {

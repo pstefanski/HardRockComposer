@@ -151,6 +151,10 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
     local function GrooveNamed(name)
 
+        local settings = registry.grooveSettings or {}
+
+        name = DrumGroove.Choose(name, settings.drum_seed)
+
         local phrase = DrumGroove.Get(registry, name, section.feel)
 
         if not phrase then

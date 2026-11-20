@@ -107,6 +107,7 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Feels** `half_time` et `double_time` par section.
 - ✅ **Vraies fins** : `ending = "hit" | "ring" | "choke"`.
 - ✅ **Structures enrichies** : pré-refrain et pont pour le Hard Rock, breakdown ou stop-time selon le style.
+- ✅ **Intros variées** : une section peut proposer plusieurs grooves, tirés avec le seed de batterie.
 - ⬜ **Écoute dans REAPER** : rampes, half-time, breaks et fins.
 
 ## Sprint 14 — Basse plus vivante (v0.14) ⬜

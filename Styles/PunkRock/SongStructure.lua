@@ -7,7 +7,7 @@ local SongStructure = {{
     energy = 0.8,
     patterns = {
         drums = {
-            groove = "intro"
+            groove = { "intro_toms", "intro_hats" }
         }
     }
 }, {

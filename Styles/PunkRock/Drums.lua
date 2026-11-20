@@ -94,9 +94,19 @@ Pattern("fill_big", "Snare and Toms", {
 
 Drums.grooves = {
 
-    intro = {
+    -- The intro draws one of two grooves (see SongStructure).
+
+    -- Floor tom drive.
+    intro_toms = {
         phrase = 2,
         pulse = { voice = "floor_tom", every = 2, velocity = 104, accent = 116 },
+        kick = { every = 4, velocity = 116 }
+    },
+
+    -- Eighth notes on the hi-hat, the kick on every beat.
+    intro_hats = {
+        phrase = 2,
+        pulse = { voice = "closed_hat", every = 2, velocity = 92, accent = 108 },
         kick = { every = 4, velocity = 116 }
     },
 

@@ -1049,6 +1049,29 @@ local function ValidateHits(report, where, section, settings)
 
 end
 
+-- A section names one groove or a list of grooves to choose from.
+local function CheckGrooves(report, where, label, names, grooves)
+
+    if type(names) == "table" then
+
+        if #names == 0 then
+            report:Add(where, label .. " list is empty")
+        end
+
+        for _, name in ipairs(names) do
+            CheckGrooves(report, where, label, name, grooves)
+        end
+
+        return
+
+    end
+
+    if not grooves[names] then
+        report:Add(where, "unknown " .. label .. " '" .. tostring(names) .. "'")
+    end
+
+end
+
 local function ValidateStructure(report, structure, patterns, grooves, generated, palette, trackIds, settings)
 
     local sectionIds = {}
@@ -1136,16 +1159,14 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
             elseif type(drums) == "table" and drums.groove ~= nil then
 
-                if not grooves[drums.groove] then
-                    report:Add(where, "unknown drum groove '" .. tostring(drums.groove) .. "'")
-                end
+                CheckGrooves(report, where, "drum groove", drums.groove, grooves)
 
                 if section.feel ~= nil and not DrumGroove.FEELS[section.feel] then
                     report:Add(where, "unknown feel '" .. tostring(section.feel) .. "' (half_time or double_time)")
                 end
 
-                if drums.lift ~= nil and not grooves[drums.lift] then
-                    report:Add(where, "unknown lift groove '" .. tostring(drums.lift) .. "'")
+                if drums.lift ~= nil then
+                    CheckGrooves(report, where, "lift groove", drums.lift, grooves)
                 end
 
                 if drums.primary ~= nil or drums.variation ~= nil or drums.opening ~= nil then

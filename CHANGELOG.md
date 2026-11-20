@@ -8,6 +8,10 @@
   de la basse mesure par mesure, automation en pente, transitions par
   défaut calculées sur la fin de la section.
 - Groove `lift` pour la deuxième moitié d'une section.
+- Une section peut proposer plusieurs grooves (`groove = { ... }`), tirés
+  avec le seed de batterie. Les intros Hard Rock, Heavy Rock et Punk Rock
+  ne commencent plus toujours par un beat sur les toms : charley, ride ou
+  crash selon le seed.
 - Feels `half_time` et `double_time` par section.
 - Breaks (`hits`) joués par la batterie et la basse, affichés dans le guide
   d'accords.
