@@ -14,7 +14,9 @@ local Energy = require("Energy")
 --         structure_seed = 1,
 --         drum_seed = 1,           -- draws the generated drum grooves
 --         count_in = 0,            -- bars, 0 = none
---         bass_mode = "eighths",   -- nil when the style has no bass
+--         bass_line = "style",     -- "style" (each section plays the mode of the
+--                                  -- style) or a Bass mode for the whole song;
+--                                  -- nil when the style has no bass
 --         swing = 0.3,             -- nil when the style has no swing setting
 --         target = "replace",      -- "replace" the current project or "new_tab"
 --         sections = {
@@ -36,6 +38,7 @@ local EXT_SECTION = "HardRockComposer"
 Session.PLAY = {"always", "never", "seed"}
 Session.TARGETS = {"replace", "new_tab"}
 Session.TRANSITIONS = {"auto", "none", "pickup", "fill", "big", "build"}
+Session.BASS_LINES = {"style", "kick", "eighths", "boogie", "octaves", "drive"}
 
 local function DeepCopy(value)
 
@@ -101,7 +104,7 @@ function Session.Defaults(style)
         structure_seed = settings.structure_seed or 1,
         drum_seed = settings.drum_seed or 1,
         count_in = settings.count_in and settings.count_in.bars or 0,
-        bass_mode = settings.bass and (settings.bass.mode or "kick") or nil,
+        bass_line = settings.bass and "style" or nil,
         swing = settings.swing and settings.swing.amount or nil,
         target = "replace",
         sections = DefaultSections(style)
@@ -159,8 +162,8 @@ function Session.Normalize(style, options)
         result.count_in = options.count_in
     end
 
-    if defaults.bass_mode and type(options.bass_mode) == "string" then
-        result.bass_mode = options.bass_mode
+    if defaults.bass_line and Contains(Session.BASS_LINES, options.bass_line) then
+        result.bass_line = options.bass_line
     end
 
     if defaults.swing and IsNumber(options.swing) and options.swing >= 0 and options.swing <= 1 then
@@ -244,8 +247,11 @@ function Session.Apply(style, options)
         bars = options.count_in
     } or nil
 
-    if settings.bass and options.bass_mode then
-        settings.bass.mode = options.bass_mode
+    -- A mode chosen for the whole song replaces the modes of the sections.
+    local bassMode = settings.bass and options.bass_line and options.bass_line ~= "style" and options.bass_line
+
+    if bassMode then
+        settings.bass.mode = bassMode
     end
 
     if settings.swing and options.swing then
@@ -280,6 +286,10 @@ function Session.Apply(style, options)
 
             if entry.play == "always" then
                 section.chance = nil
+            end
+
+            if bassMode then
+                section.bass = nil
             end
 
             if entry.transition and entry.transition ~= "auto" then

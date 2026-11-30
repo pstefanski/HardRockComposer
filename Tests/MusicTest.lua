@@ -329,14 +329,18 @@ Test.Case("Validator: checks chords, bass, count-in and automation", function()
     style.settings.bass.mode = "slap"
     style.settings.bass.lowest_note = 120
     style.settings.count_in = {bars = 0}
+    style.structure[4].bass = { mode = "slap" }
+    style.structure[5].bass = "octaves"
     style.layout[2].tracks[#style.layout[2].tracks].automation.volume.high = nil
     local errors = Validate(style)
     Test.Contains(errors, "section 'intro': unknown chord 'H7'")
     Test.Contains(errors, "chord_bars must be a positive number")
     Test.Contains(errors, "chords must be a non-empty list")
-    Test.Contains(errors, "bass.mode must be kick, eighths or boogie")
+    Test.Contains(errors, "bass.mode must be kick, eighths, boogie, octaves or drive")
     Test.Contains(errors, "bass.lowest_note must be a MIDI note between 0 and 107")
     Test.Contains(errors, "count_in.bars must be a positive integer")
+    Test.Contains(errors, "section '" .. style.structure[4].id .. "': bass.mode must be kick, eighths, boogie, octaves or drive")
+    Test.Contains(errors, "section '" .. style.structure[5].id .. "': bass must be a table, such as { mode = \"octaves\" }")
     Test.Contains(errors, "track 'drum_bus': automation.volume needs low and high levels")
 end)
 
@@ -353,4 +357,69 @@ Test.Case("Validator: chords and bass need their tracks", function()
     local errors = Validate(style)
     Test.Contains(errors, "chords require a 'chords' track")
     Test.Contains(errors, "the bass line requires a 'bass_midi' track")
+end)
+
+--------------------------------------------------
+-- Bass phrasing
+--------------------------------------------------
+
+local function BassNotesOfSection(state, context, id)
+    for index, section in ipairs(context.song) do
+        if section.id == id then
+            local items = {}
+            for _, item in ipairs(state.items) do
+                if item.track.name == "Bass MIDI" then
+                    table.insert(items, item)
+                end
+            end
+            return items[index].take.notes, section
+        end
+    end
+end
+
+Test.Case("Bass: a section can play its own mode", function()
+    local style = Load("HardRock", function(s)
+        s.settings.humanization.enabled = false
+        s.settings.bass.mode = "kick"
+        s.structure[2].bass = { mode = "octaves" }
+    end)
+    local state = MockReaper.Reset()
+    local context = Builder.Build(style)
+    local notes = BassNotesOfSection(state, context, style.structure[2].id)
+    Test.Equal(notes[2].pitch - notes[1].pitch, 12, "the octave answers the root")
+    Test.Equal(notes[2].startPPQ - notes[1].startPPQ, PPQ / 2, "on the eighth notes")
+    Test.Equal(notes[3].pitch, notes[1].pitch)
+end)
+
+Test.Case("Bass: drive accents the notes played with the kick", function()
+    local style = Load("HardRock", function(s)
+        s.settings.humanization.enabled = false
+        s.settings.bass.mode = "drive"
+    end)
+    local state = MockReaper.Reset()
+    local context = Builder.Build(style)
+    local notes = BassNotesOfSection(state, context, "verse_1")
+    -- Bar 2: the kick plays on beat 3 (accented), never on the "and" of 1.
+    local onBeat, offBeat
+    for _, note in ipairs(notes) do
+        if note.startPPQ == 4 * PPQ + 2 * PPQ then onBeat = note end
+        if note.startPPQ == 4 * PPQ + 0.5 * PPQ then offBeat = note end
+    end
+    Test.True(onBeat and offBeat, "eighth notes")
+    Test.True(onBeat.velocity > offBeat.velocity, "accent with the kick")
+    Test.True(offBeat.endPPQ - offBeat.startPPQ < PPQ / 2 * 0.6, "muted notes are short")
+end)
+
+Test.Case("Bass: a mode chosen for the song replaces the modes of the sections", function()
+    local Session = require("Session")
+    local style = Load("HardRock", function(s)
+        s.structure[2].bass = { mode = "octaves" }
+    end)
+    local options = Session.Defaults(style)
+    Test.Equal(options.bass_line, "style")
+    Test.Equal(Session.Apply(style, options).structure[2].bass.mode, "octaves")
+    options.bass_line = "boogie"
+    local applied = Session.Apply(style, options)
+    Test.Equal(applied.settings.bass.mode, "boogie")
+    Test.Equal(applied.structure[2].bass, nil)
 end)

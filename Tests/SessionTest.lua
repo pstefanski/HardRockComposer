@@ -73,7 +73,7 @@ Test.Case("Session: defaults follow the style", function()
     Test.Equal(options.style, "ClassicRock")
     Test.Equal(options.tempo, 120)
     Test.Equal(options.key, "A")
-    Test.Equal(options.bass_mode, "kick")
+    Test.Equal(options.bass_line, "style")
     Test.Equal(options.swing, 0.3)
     Test.Equal(options.count_in, 0)
     Test.Equal(#options.sections, #style.structure)
@@ -100,7 +100,7 @@ Test.Case("Session: settings are applied to a copy of the style", function()
     options.structure_seed = 9
     options.drum_seed = 42
     options.count_in = 2
-    options.bass_mode = "kick"
+    options.bass_line = "kick"
     local applied = Session.Apply(style, options)
     Test.Equal(applied.settings.tempo, 150)
     Test.Equal(applied.settings.structure_seed, 9)

@@ -11,7 +11,7 @@ local MidiNotes = require("Patterns.MidiNotes")
 -- Generates a bass line from the section chords.
 --
 -- SongSettings.bass = {
---     mode = "kick" | "eighths" | "boogie",
+--     mode = "kick" | "eighths" | "boogie" | "octaves" | "drive",
 --     velocity = 100,     -- base velocity
 --     legato = 0.9,       -- note length, as a share of the gap to the next note
 --     lowest_note = 40    -- lowest MIDI note of the register (E2), optional
@@ -20,6 +20,12 @@ local MidiNotes = require("Patterns.MidiNotes")
 --   kick     plays the chord root on every kick drum hit
 --   eighths  plays the root on every eighth note
 --   boogie   shuffle root–5th–6th–5th, one interval per beat
+--   octaves  eighth notes alternating the root and its octave
+--   drive    root eighth notes, accented with the kick, muted in between
+--
+-- A section can choose its own mode:
+--
+--     bass = { mode = "octaves" }
 --
 -- In the bars of a break or of the ending (see Breaks), every mode plays
 -- the hits of the band and rests in between.
@@ -32,8 +38,22 @@ local BASS_TRACK = "bass_midi"
 Bass.MODES = {
     kick = true,
     eighths = true,
-    boogie = true
+    boogie = true,
+    octaves = true,
+    drive = true
 }
+
+-- Drive: velocity offsets and length of the accented and muted notes.
+local DRIVE_ACCENT = 8
+local DRIVE_MUTED = -12
+local DRIVE_MUTED_LEGATO = 0.55
+
+-- Mode played by `section`: its own or the one of the style.
+function Bass.ModeOf(section, mode)
+
+    return section.bass and section.bass.mode or mode
+
+end
 
 local BOOGIE_INTERVALS = {0, 7, 9, 7}
 
@@ -101,6 +121,42 @@ local function Hits(mode, plan, bar, settings, barLength)
             })
         end
 
+    elseif mode == "octaves" then
+
+        for position = 0, barLength - 1, 2 do
+            table.insert(hits, {
+                position = position,
+                interval = (position // 2) % 2 == 1 and 12 or 0
+            })
+        end
+
+    elseif mode == "drive" then
+
+        -- Eighth notes plus the kicks off the eighth grid; the notes played
+        -- with the kick are accented, the others muted.
+        local kicks = {}
+
+        for _, position in ipairs(KickPositions(plan, bar)) do
+            kicks[position] = true
+        end
+
+        for position = 0, barLength - 1 do
+
+            if position % 2 == 0 or kicks[position] then
+
+                local accent = kicks[position] == true
+
+                table.insert(hits, {
+                    position = position,
+                    interval = 0,
+                    velocity = accent and DRIVE_ACCENT or DRIVE_MUTED,
+                    legato = not accent and DRIVE_MUTED_LEGATO or nil
+                })
+
+            end
+
+        end
+
     else
 
         local count, beatLength = Timing.Beats(settings)
@@ -136,16 +192,18 @@ local function BarNotes(section, bar, hits, options, qnPerBar, barLength)
         local nextPosition = hits[index + 1] and hits[index + 1].position or barLength
         local chord = Harmony.ChordAt(section, (bar - 1) * qnPerBar + hit.position / 4, qnPerBar)
 
-        local velocity = options.velocity
+        local velocity = options.velocity + (hit.velocity or 0)
 
         if hit.position == 0 then
-            velocity = math.min(127, velocity + 10)
+            velocity = velocity + 10
         end
+
+        velocity = math.max(1, math.min(127, velocity))
 
         table.insert(notes, {
             pitch = Harmony.BassPitch(chord.bass, options.lowest) + hit.interval,
             position = hit.position,
-            length = hit.length or (nextPosition - hit.position) * options.legato,
+            length = hit.length or (nextPosition - hit.position) * (hit.legato or options.legato),
             velocity = velocity
         })
 
@@ -209,7 +267,7 @@ function Bass.Apply(context, settings)
                     local _, beatLength = Timing.Beats(settings)
                     hits = Breaks.BassHits(brk, barLength, beatLength)
                 else
-                    hits = Hits(options.mode, plan, bar, settings, barLength)
+                    hits = Hits(Bass.ModeOf(section, options.mode), plan, bar, settings, barLength)
                 end
 
                 local pattern = {

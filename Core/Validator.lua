@@ -29,8 +29,12 @@ local CHORD_TRACK = "chords"
 local BASS_MODES = {
     kick = true,
     eighths = true,
-    boogie = true
+    boogie = true,
+    octaves = true,
+    drive = true
 }
+
+local BASS_MODE_NAMES = "kick, eighths, boogie, octaves or drive"
 
 local BEAT_UNITS = {
     [2] = true,
@@ -165,7 +169,7 @@ local function ValidateSettings(report, settings)
         else
 
             if bass.mode ~= nil and not BASS_MODES[bass.mode] then
-                report:Add(where, "bass.mode must be kick, eighths or boogie")
+                report:Add(where, "bass.mode must be " .. BASS_MODE_NAMES)
             end
 
             if bass.velocity ~= nil and (not IsInteger(bass.velocity) or bass.velocity < 1 or bass.velocity > 127) then
@@ -1145,6 +1149,16 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
         if ValidateChords(report, where, section) then
             usesChords = true
+        end
+
+        if section.bass ~= nil then
+
+            if type(section.bass) ~= "table" then
+                report:Add(where, "bass must be a table, such as { mode = \"octaves\" }")
+            elseif section.bass.mode ~= nil and not BASS_MODES[section.bass.mode] then
+                report:Add(where, "bass.mode must be " .. BASS_MODE_NAMES)
+            end
+
         end
 
         local drums = section.patterns and section.patterns.drums
