@@ -237,13 +237,36 @@ bass = {
     mode = "kick",     -- kick : fondamentale sur chaque coup de grosse caisse
                        -- eighths : fondamentale en croches
                        -- boogie : fondamentale, quinte, sixte, quinte en shuffle
+                       -- octaves : croches qui alternent fondamentale et octave
+                       -- drive : croches accentuées avec la grosse caisse,
+                       --         étouffées entre les coups
     velocity = 100,
     legato = 0.9,      -- longueur des notes, part de l'écart avec la suivante
-    lowest_note = 40   -- facultatif : note la plus grave du registre (E2 par défaut)
+    lowest_note = 40,  -- facultatif : note la plus grave du registre (E2 par défaut)
+    approach = {       -- facultatif : notes de passage
+        chance = 0.4,
+        kinds = { "chromatic", "fifth", "scale" }   -- par défaut, les trois
+    },
+    fills = 0.7        -- facultatif : chance d'une course avec les fills
 }
 ```
 
-La basse joue dans l'octave qui commence à `lowest_note`. Le défaut E2 (40)
+Une section peut choisir son propre mode : `bass = { mode = "octaves" }`.
+Dans la fenêtre, le choix « Style (per section) » garde le mode de chaque
+section ; un autre mode s'applique à tout le morceau.
+
+- **Notes de passage** : avant un changement d'accord, la dernière note de
+  la mesure peut mener à la fondamentale suivante, un demi-ton, une quinte
+  ou un ton à côté (tirage avec le seed de batterie).
+- **Courses** : quand la batterie passe à la section suivante (ou au dernier
+  coup du morceau) avec un fill d'au moins deux temps, la basse joue les
+  mêmes temps en croches : la fondamentale, puis jusqu'à quatre notes qui
+  montent ou descendent vers la fondamentale suivante, chromatiquement ou
+  dans la gamme. Le plan de batterie marque ce fill (`segment.transition`).
+
+La basse joue la fondamentale dans l'octave qui commence à `lowest_note`, et
+ne sort jamais de `lowest_note` à `lowest_note + 24` (octaves, sixte du
+boogie, notes de passage et courses compris). Le défaut E2 (40)
 correspond aux instruments qui, comme EZbass, jouent la corde de mi grave une
 octave au-dessus du son réel, comme en notation. Pour un instrument qui
 attend la hauteur réelle, utiliser `lowest_note = 28` (E1).

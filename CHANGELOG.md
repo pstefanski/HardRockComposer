@@ -1,5 +1,28 @@
 # Changelog
 
+## Commit #0054 — Livelier Bass
+
+### Added
+
+- Mode de basse par section (`bass = { mode = "octaves" }`) et deux
+  nouveaux modes : `octaves` (fondamentale et octave en croches) et `drive`
+  (croches accentuées avec la grosse caisse, étouffées entre les coups).
+- Notes de passage avant les changements d'accord (`bass.approach`) :
+  chromatique, quinte ou ton, tirées avec le seed de batterie.
+- Courses de basse avec les fills de transition de la batterie
+  (`bass.fills`), vers la fondamentale de la section suivante.
+
+### Changed
+
+- Les 5 styles phrasent leur basse : drive et octaves en Hard Rock, croches
+  aux refrains en Classic Rock, octaves aux refrains en Punk Rock, drive aux
+  couplets en Heavy Rock ; notes de passage et courses partout.
+- La fenêtre propose « Style (per section) » pour la basse ; le choix
+  enregistré par une version précédente est ignoré (option `bass_line`).
+- La basse reste entre `lowest_note` et deux octaves au-dessus ;
+  `lowest_note` va jusqu'à 103.
+- Version `0.14.0-alpha`.
+
 ## Commit #0053 — Song Arrangement
 
 ### Added
