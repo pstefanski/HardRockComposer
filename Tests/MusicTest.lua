@@ -126,8 +126,18 @@ end)
 -- Bass
 --------------------------------------------------
 
+-- The bass of the style, reduced to one mode without passing notes or runs.
+local function PlainBass(style, mode)
+    style.settings.bass.mode = mode
+    style.settings.bass.approach = nil
+    style.settings.bass.fills = nil
+    for _, section in ipairs(style.structure) do
+        section.bass = nil
+    end
+end
+
 local function KickBass(style)
-    style.settings.bass.mode = "kick"
+    PlainBass(style, "kick")
 end
 
 -- Kick positions (sixteenths) of bar `bar` of a groove section.
@@ -190,19 +200,26 @@ Test.Case("Bass: boogie mode walks root, fifth, sixth, fifth in 12/8", function(
     Test.Equal(bar1[3].startPPQ, 1.5 * PPQ)
 end)
 
-Test.Case("Bass: Hard Rock plays root eighth notes", function()
+Test.Case("Bass: Hard Rock drives the verse on root eighth notes", function()
     local state, context = Build(Load("HardRock"))
     Test.Equal(context.song[2].id, "verse_1")
     local bar1 = NotesBetween(ItemsOn(state, "Bass MIDI")[2], 0, 4 * PPQ)
-    Test.Equal(#bar1, 8)
-    for index, note in ipairs(bar1) do
-        Test.Equal(note.startPPQ, (index - 1) * PPQ / 2)
+    local eighths = {}
+    for _, note in ipairs(bar1) do
         Test.Equal(note.pitch, 40, "E2")
+        if note.startPPQ % (PPQ / 2) == 0 then
+            eighths[note.startPPQ] = true
+        end
+    end
+    for index = 0, 7 do
+        Test.True(eighths[index * PPQ / 2], "eighth note " .. index)
     end
 end)
 
 Test.Case("Bass: eighths mode drives every eighth note", function()
-    local state = Build(Load("PunkRock"))
+    local state = Build(Load("PunkRock", function(style)
+        PlainBass(style, "eighths")
+    end))
     local bar1 = NotesBetween(ItemsOn(state, "Bass MIDI")[2], 0, 4 * PPQ)
     Test.Equal(#bar1, 8)
     for index, note in ipairs(bar1) do
@@ -337,7 +354,7 @@ Test.Case("Validator: checks chords, bass, count-in and automation", function()
     Test.Contains(errors, "chord_bars must be a positive number")
     Test.Contains(errors, "chords must be a non-empty list")
     Test.Contains(errors, "bass.mode must be kick, eighths, boogie, octaves or drive")
-    Test.Contains(errors, "bass.lowest_note must be a MIDI note between 0 and 107")
+    Test.Contains(errors, "bass.lowest_note must be a MIDI note between 0 and 103 (two octaves below 127)")
     Test.Contains(errors, "count_in.bars must be a positive integer")
     Test.Contains(errors, "section '" .. style.structure[4].id .. "': bass.mode must be kick, eighths, boogie, octaves or drive")
     Test.Contains(errors, "section '" .. style.structure[5].id .. "': bass must be a table, such as { mode = \"octaves\" }")
@@ -458,7 +475,9 @@ Test.Case("Bass: passing notes lead to the next chord", function()
     Test.True(pitch == 48 or pitch == 52, "a whole tone from D: " .. pitch)
 
     -- Without approach, the root is kept.
-    local style = Load("HardRock")
+    local style = Load("HardRock", function(s)
+        s.settings.bass.approach = nil
+    end)
     local state = MockReaper.Reset()
     local context = Builder.Build(style)
     Test.Equal(LastNoteOfBar((BassNotesOfSection(state, context, "verse_1")), 2).pitch, 40)
@@ -500,6 +519,27 @@ Test.Case("Bass: a run leads to the next section with the drum fill", function()
         Test.True(gap >= 1 and gap <= 2, "the run ends next to E")
         for _, pitch in ipairs(run) do
             Test.True(pitch >= 40 and pitch <= 64, "in the register")
+        end
+    end
+end)
+
+Test.Case("Bass: every style stays in its register", function()
+    for _, entry in ipairs(StyleLoader.Available()) do
+        for seed = 1, 4 do
+            local style = Load(entry.id, function(s)
+                s.settings.drum_seed = seed
+                s.settings.structure_seed = seed
+                s.settings.bass.fills = 1
+                s.settings.bass.approach = { chance = 1 }
+            end)
+            local lowest = style.settings.bass.lowest_note or Harmony.BASS_LOW
+            local state = Build(style)
+            for _, item in ipairs(ItemsOn(state, "Bass MIDI")) do
+                for _, note in ipairs(item.take.notes) do
+                    Test.True(note.pitch >= lowest and note.pitch <= lowest + 24,
+                        entry.id .. " seed " .. seed .. ": " .. note.pitch)
+                end
+            end
         end
     end
 end)

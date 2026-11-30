@@ -28,6 +28,7 @@ local SongStructure = {{
     chords = {"C5", "G5", "D5", "G5"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "octaves" },
     energy = 1.0,
     transition = "big",
     patterns = {
@@ -54,6 +55,7 @@ local SongStructure = {{
     chords = {"C5", "G5", "D5", "G5"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "octaves" },
     energy = 1.0,
     transition = "big",
     patterns = {
@@ -84,6 +86,7 @@ local SongStructure = {{
     chords = {"C5", "G5", "D5", "G5"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "octaves" },
     energy = 1.0,
     transition = "pickup",
     patterns = {
@@ -97,6 +100,7 @@ local SongStructure = {{
     chords = {"C5", "G5", "D5", "G5"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "octaves" },
     energy = 1.0,
     chance = 0.5,
     patterns = {

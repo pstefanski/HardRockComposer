@@ -223,10 +223,10 @@ local function ValidateSettings(report, settings)
                 report:Add(where, "bass.fills must be between 0 and 1")
             end
 
-            -- Leaves room for the boogie sixth (+9) above the register.
+            -- The bass plays from lowest_note to two octaves above it.
             if bass.lowest_note ~= nil and
-                (not IsInteger(bass.lowest_note) or bass.lowest_note < 0 or bass.lowest_note > 107) then
-                report:Add(where, "bass.lowest_note must be a MIDI note between 0 and 107")
+                (not IsInteger(bass.lowest_note) or bass.lowest_note < 0 or bass.lowest_note > 103) then
+                report:Add(where, "bass.lowest_note must be a MIDI note between 0 and 103 (two octaves below 127)")
             end
 
         end

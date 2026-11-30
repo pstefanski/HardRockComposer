@@ -17,6 +17,7 @@ local SongStructure = {{
     chords = {"D5", "D5", "F5", "C5"},
     bars = 16,
     color = "verse",
+    bass = { mode = "drive" },
     energy = 0.7,
     patterns = {
         drums = {
@@ -42,6 +43,7 @@ local SongStructure = {{
     chords = {"D5", "D5", "F5", "C5"},
     bars = 16,
     color = "verse",
+    bass = { mode = "drive" },
     energy = 0.75,
     patterns = {
         drums = {
