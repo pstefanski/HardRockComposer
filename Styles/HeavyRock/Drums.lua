@@ -128,12 +128,24 @@ Pattern("fill_big", "Big Fill", {
 
 Drums.grooves = {
 
-    intro = {
+    -- The intro draws one of two grooves (see SongStructure).
+
+    -- Floor tom drive.
+    intro_toms = {
         phrase = 4,
         pulse = { voice = "floor_tom", every = 2, velocity = 100, accent = 114 },
         kick = { positions = {0, 8}, velocity = 118, options = { {3, 0.4, 110}, {10, 0.5, 112} } },
         snare = { positions = {4, 12}, velocity = 118 },
         opening = { voice = "crash", velocity = 124 }
+    },
+
+    -- A crash on every beat over a light double kick.
+    intro_crash = {
+        phrase = 4,
+        pulse = { voice = "crash", every = 4, velocity = 112, accent = 118 },
+        kick = { every = 2, velocity = 104, options = { {14, 0.3, 100} } },
+        snare = { positions = {4, 12}, velocity = 118 },
+        opening = { voice = "china", velocity = 124 }
     },
 
     -- Gallop kicks under eighth notes on the hi-hat.

@@ -3,6 +3,8 @@ local Timing = require("Timing")
 local MidiWriter = require("MidiWriter")
 local Harmony = require("Harmony")
 local Arrangement = require("Arrangement")
+local Energy = require("Energy")
+local Breaks = require("Breaks")
 local MidiNotes = require("Patterns.MidiNotes")
 
 --------------------------------------------------
@@ -18,6 +20,9 @@ local MidiNotes = require("Patterns.MidiNotes")
 --   kick     plays the chord root on every kick drum hit
 --   eighths  plays the root on every eighth note
 --   boogie   shuffle root–5th–6th–5th, one interval per beat
+--
+-- In the bars of a break or of the ending (see Breaks), every mode plays
+-- the hits of the band and rests in between.
 --------------------------------------------------
 
 local Bass = {}
@@ -140,7 +145,7 @@ local function BarNotes(section, bar, hits, options, qnPerBar, barLength)
         table.insert(notes, {
             pitch = Harmony.BassPitch(chord.bass, options.lowest) + hit.interval,
             position = hit.position,
-            length = (nextPosition - hit.position) * options.legato,
+            length = hit.length or (nextPosition - hit.position) * options.legato,
             velocity = velocity
         })
 
@@ -183,7 +188,6 @@ function Bass.Apply(context, settings)
             })
 
             local feel = {
-                energy = section.energy or 1,
                 humanization = settings.humanization,
                 swing = settings.swing
             }
@@ -196,12 +200,24 @@ function Bass.Apply(context, settings)
 
             for bar = 1, section.bars do
 
-                local hits = Hits(options.mode, plan, bar, settings, barLength)
+                local hits
+
+                -- In a break the bass plays the hits of the band, and only them.
+                local brk = Breaks.At(section, bar)
+
+                if brk then
+                    local _, beatLength = Timing.Beats(settings)
+                    hits = Breaks.BassHits(brk, barLength, beatLength)
+                else
+                    hits = Hits(options.mode, plan, bar, settings, barLength)
+                end
 
                 local pattern = {
                     bars = 1,
                     notes = BarNotes(section, bar, hits, options, qnPerBar, barLength)
                 }
+
+                feel.energy = Energy.At(section, bar)
 
                 MidiWriter.WritePattern(take, pattern, startQN + (bar - 1) * qnPerBar, qnPerBar, feel)
 

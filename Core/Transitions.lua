@@ -22,6 +22,8 @@
 -- pattern, as before generated fills existed.
 --------------------------------------------------
 
+local Energy = require("Energy")
+
 local Transitions = {}
 
 Transitions.KINDS = {
@@ -42,7 +44,7 @@ function Transitions.Default(section, nextSection)
         return "none"
     end
 
-    local rise = (nextSection.energy or 1) - (section.energy or 1)
+    local rise = Energy.Start(nextSection) - Energy.End(section)
 
     -- The margin keeps 0.6 - 0.3 from falling just short of 0.3.
     if rise >= Transitions.BIG_RISE - 1e-9 then

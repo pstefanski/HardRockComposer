@@ -8,7 +8,7 @@ local SongStructure = {{
     transition = "big",
     patterns = {
         drums = {
-            groove = "intro"
+            groove = { "intro_toms", "intro_crash" }
         }
     }
 }, {
@@ -105,6 +105,7 @@ local SongStructure = {{
     bars = 4,
     color = "outro",
     energy = 1.0,
+    ending = "choke",
     patterns = {
         drums = {
             groove = "outro"

@@ -68,14 +68,6 @@ do
     Pattern("pk_bridge", "Bridge Floor Tom", notes)
 end
 
-do
-    local notes = {}
-    Add(notes, D.crash, 0, 127, 4)
-    Add(notes, D.kick, 0, 124)
-    Add(notes, D.snare, 0, 120)
-    Pattern("pk_ending", "Ending Hit", notes)
-end
-
 Pattern("pk_fill_snare", "Snare Sixteenths", {
     Note(D.snare, 12, 104),
     Note(D.snare, 13, 108),
@@ -102,9 +94,19 @@ Pattern("fill_big", "Snare and Toms", {
 
 Drums.grooves = {
 
-    intro = {
+    -- The intro draws one of two grooves (see SongStructure).
+
+    -- Floor tom drive.
+    intro_toms = {
         phrase = 2,
         pulse = { voice = "floor_tom", every = 2, velocity = 104, accent = 116 },
+        kick = { every = 4, velocity = 116 }
+    },
+
+    -- Eighth notes on the hi-hat, the kick on every beat.
+    intro_hats = {
+        phrase = 2,
+        pulse = { voice = "closed_hat", every = 2, velocity = 92, accent = 108 },
         kick = { every = 4, velocity = 116 }
     },
 

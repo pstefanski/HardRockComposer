@@ -92,16 +92,6 @@ do
     Pattern("bl_stop_time", "Stop Time", notes)
 end
 
-do
-    local notes = {}
-    Add(notes, D.crash, 0, 127, 6)
-    Add(notes, D.kick, 0, 124)
-    Add(notes, D.floor_tom, 0, 116)
-    Pattern("bl_ending", "Ending Hit", notes)
-end
-
-Pattern("bl_rest", "Rest", {})
-
 -- One dotted-quarter beat (1.5 quarter notes): snare triplet into the next bar.
 Pattern("bl_fill_triplet", "Triplet Pickup", {
     Note(D.snare, 18, 100),

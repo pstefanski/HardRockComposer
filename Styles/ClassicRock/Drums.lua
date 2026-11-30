@@ -75,17 +75,6 @@ do
     Pattern("cr_solo", "Solo Ride", notes)
 end
 
-do
-    -- Final hit, then let it ring.
-    local notes = {}
-    Add(notes, D.crash, 0, 127, 4)
-    Add(notes, D.kick, 0, 124)
-    Add(notes, D.floor_tom, 0, 116)
-    Pattern("cr_ending", "Ending Hit", notes)
-end
-
-Pattern("cr_rest", "Rest", {})
-
 Pattern("cr_fill_snare", "Snare Pickup", {
     PatternBuilder.Note(D.snare, 12, 96),
     PatternBuilder.Note(D.snare, 14, 108),

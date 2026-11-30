@@ -5,6 +5,7 @@ local Harmony = require("Harmony")
 local DrumKit = require("DrumKit")
 local DrumGroove = require("DrumGroove")
 local DrumFill = require("DrumFill")
+local Breaks = require("Breaks")
 
 --------------------------------------------------
 -- Validates every declarative data file before the build starts.
@@ -993,6 +994,84 @@ local function ValidateChords(report, where, section)
 
 end
 
+local function ValidateHits(report, where, section, settings)
+
+    local hits = section.hits
+
+    if hits == nil then
+        return
+    end
+
+    if type(hits) ~= "table" then
+        report:Add(where, "hits must be a list")
+        return
+    end
+
+    local barLength = nil
+
+    if IsInteger(settings.beats_per_bar) and BEAT_UNITS[settings.beat_unit] then
+        barLength = math.floor(Timing.QNPerBar(settings) * 4 + 0.5)
+    end
+
+    for index, hit in ipairs(hits) do
+
+        local at = where .. " hit #" .. index
+
+        if type(hit) ~= "table" then
+
+            report:Add(at, "must be { bar, positions, choke }")
+
+        else
+
+            if not IsInteger(hit.bar) or hit.bar < 1 or (IsInteger(section.bars) and hit.bar > section.bars) then
+                report:Add(at, "bar must be between 1 and the number of bars of the section")
+            end
+
+            if hit.positions ~= nil then
+
+                if type(hit.positions) ~= "table" or #hit.positions == 0 then
+                    report:Add(at, "positions must be a non-empty list")
+                else
+                    for _, position in ipairs(hit.positions) do
+                        CheckPosition(report, at, position, barLength)
+                    end
+                end
+
+            end
+
+            if hit.choke ~= nil and type(hit.choke) ~= "boolean" then
+                report:Add(at, "choke must be true or false")
+            end
+
+        end
+
+    end
+
+end
+
+-- A section names one groove or a list of grooves to choose from.
+local function CheckGrooves(report, where, label, names, grooves)
+
+    if type(names) == "table" then
+
+        if #names == 0 then
+            report:Add(where, label .. " list is empty")
+        end
+
+        for _, name in ipairs(names) do
+            CheckGrooves(report, where, label, name, grooves)
+        end
+
+        return
+
+    end
+
+    if not grooves[names] then
+        report:Add(where, "unknown " .. label .. " '" .. tostring(names) .. "'")
+    end
+
+end
+
 local function ValidateStructure(report, structure, patterns, grooves, generated, palette, trackIds, settings)
 
     local sectionIds = {}
@@ -1030,8 +1109,18 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
         CheckColor(report, where, section.color, palette)
 
-        if section.energy ~= nil and (type(section.energy) ~= "number" or section.energy < 0 or section.energy > 1) then
+        local energy = section.energy
+
+        if type(energy) == "table" then
+
+            if not IsChance(energy.from) or not IsChance(energy.to) then
+                report:Add(where, "energy ramp must be { from, to } between 0 and 1")
+            end
+
+        elseif energy ~= nil and not IsChance(energy) then
+
             report:Add(where, "energy must be between 0 and 1")
+
         end
 
         if section.chance == nil then
@@ -1043,6 +1132,12 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
             report:Add(where, "chance must be between 0 and 1")
 
         end
+
+        if section.ending ~= nil and not Breaks.ENDINGS[section.ending] then
+            report:Add(where, "unknown ending '" .. tostring(section.ending) .. "' (hit, ring or choke)")
+        end
+
+        ValidateHits(report, where, section, settings)
 
         if section.transition ~= nil and not Transitions.KINDS[section.transition] then
             report:Add(where, "unknown transition '" .. tostring(section.transition) .. "'")
@@ -1064,8 +1159,14 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
             elseif type(drums) == "table" and drums.groove ~= nil then
 
-                if not grooves[drums.groove] then
-                    report:Add(where, "unknown drum groove '" .. tostring(drums.groove) .. "'")
+                CheckGrooves(report, where, "drum groove", drums.groove, grooves)
+
+                if section.feel ~= nil and not DrumGroove.FEELS[section.feel] then
+                    report:Add(where, "unknown feel '" .. tostring(section.feel) .. "' (half_time or double_time)")
+                end
+
+                if drums.lift ~= nil then
+                    CheckGrooves(report, where, "lift groove", drums.lift, grooves)
                 end
 
                 if drums.primary ~= nil or drums.variation ~= nil or drums.opening ~= nil then
@@ -1086,6 +1187,10 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
                 report:Add(where, "patterns.drums must be a pattern id or a table")
 
+            end
+
+            if section.feel ~= nil and not (type(drums) == "table" and drums.groove ~= nil) then
+                report:Add(where, "feel needs a generated groove (drums.groove)")
             end
 
             local transition = Transitions.Resolve(section, structure[index + 1], generated)

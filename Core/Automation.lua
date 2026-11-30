@@ -1,5 +1,6 @@
 local Reaper = require("Reaper")
 local Timing = require("Timing")
+local Energy = require("Energy")
 
 --------------------------------------------------
 -- Drives track levels with the energy of each section.
@@ -9,10 +10,14 @@ local Timing = require("Timing")
 --     }
 --
 -- The offset is added to the track volume (`properties.volume`) and written
--- as a volume envelope, one point at the start of every section.
+-- as a volume envelope, one point at the start of every section. A section
+-- whose energy ramps gets a slope up to a second point at its end.
 --------------------------------------------------
 
 local Automation = {}
+
+-- The end of a ramp sits this far before the next section.
+local RAMP_END_QN = 1 / 16
 
 function Automation.VolumeAt(volume, baseDb, energy)
 
@@ -34,9 +39,21 @@ function Automation.Apply(context, settings)
             for _, section in ipairs(context.song) do
 
                 local time = Reaper.QNToTime(Timing.BarToQN(section.startBar, settings))
-                local db = Automation.VolumeAt(volume, baseDb, section.energy or 1)
+                local from, to = Energy.Range(section)
 
-                Reaper.AddEnvelopePointDB(envelope, time, db)
+                if from == to then
+
+                    Reaper.AddEnvelopePointDB(envelope, time, Automation.VolumeAt(volume, baseDb, from))
+
+                else
+
+                    -- Slope to the end of the section, just before the next point.
+                    local endQN = Timing.BarToQN(section.endBar + 1, settings) - RAMP_END_QN
+
+                    Reaper.AddEnvelopePointDB(envelope, time, Automation.VolumeAt(volume, baseDb, from), 0)
+                    Reaper.AddEnvelopePointDB(envelope, Reaper.QNToTime(endQN), Automation.VolumeAt(volume, baseDb, to))
+
+                end
 
             end
 

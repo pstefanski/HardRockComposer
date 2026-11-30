@@ -100,13 +100,15 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Transitions déclaratives** : `none`, `pickup`, `fill`, `big`, `build` (roulement avant un refrain), modifiables dans l'onglet Sections.
 - ✅ **Écoute dans REAPER** : fills, roulements et arrivées dans EZdrummer.
 
-## Sprint 13 — Arrangement du morceau (v0.13) ⬜
+## Sprint 13 — Arrangement du morceau (v0.13) ✅
 
-- ⬜ **Énergie évolutive** : rampe `energy = { from, to }` sur les vélocités, la densité du groove et l'automation.
-- ⬜ **Breaks et coups d'ensemble** (`hits`) joués par la batterie et la basse, affichés dans le guide d'accords.
-- ⬜ **Feels** `half_time` et `double_time` par section.
-- ⬜ **Vraies fins** : `ending = "hit" | "ring" | "choke"`.
-- ⬜ **Structures enrichies** : pré-refrain et pont pour le Hard Rock, breakdown ou stop-time selon le style.
+- ✅ **Énergie évolutive** : rampe `energy = { from, to }` sur les vélocités, la densité du groove et l'automation.
+- ✅ **Breaks et coups d'ensemble** (`hits`) joués par la batterie et la basse, affichés dans le guide d'accords.
+- ✅ **Feels** `half_time` et `double_time` par section.
+- ✅ **Vraies fins** : `ending = "hit" | "ring" | "choke"`.
+- ✅ **Structures enrichies** : pré-refrain et pont pour le Hard Rock, breakdown ou stop-time selon le style.
+- ✅ **Intros variées** : une section peut proposer plusieurs grooves, tirés avec le seed de batterie.
+- ✅ **Écoute dans REAPER** : rampes, half-time, breaks, fins et intros.
 
 ## Sprint 14 — Basse plus vivante (v0.14) ⬜
 
@@ -123,7 +125,21 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ⬜ **Projets plus anciens** : pistes retrouvées par leur nom, refus clair si une piste MIDI manque.
 - ⬜ **Bouton « Update MIDI only »** dans la fenêtre.
 
-## Sprint 16 — Stabilisation et distribution (v1.0) ⬜
+## Sprint 16 — Refonte de l'interface (v0.16) ⬜
+
+Objectif : une fenêtre lisible et intuitive, qui expose les possibilités ajoutées depuis le sprint 9 sans noyer l'utilisateur.
+
+- ⬜ **Maquette d'abord** : inventaire des écrans actuels, maquette validée par l'utilisateur avant d'écrire le code.
+- ⬜ **Barre principale toujours visible** : style, « Generate », « Update MIDI only », résumé du morceau (durée, nombre de sections).
+- ⬜ **Onglets regroupés par tâche** : Morceau (tempo, tonalité, seeds), Structure, Batterie et basse (grooves, swing, mode de basse), Plugins.
+- ⬜ **Structure en frise** : sections en blocs colorés proportionnels à leur nombre de mesures, courbe d'énergie superposée, repères des breaks et de la fin. Un clic sur un bloc ouvre son panneau.
+- ⬜ **Panneau de section** : tous les réglages, dont ceux qui ne sont aujourd'hui accessibles que dans les fichiers de style : rampe d'énergie (début et fin), transition, feel, groove, fin du morceau, coups d'ensemble.
+- ⬜ **Libellés clairs** : textes explicites à la place de « Up », « Dn », « + », « x », infobulles sur chaque réglage, unités affichées (mesures, durée).
+- ⬜ **Retours dans la fenêtre** : erreurs de validation et résultat de la génération affichés dans la fenêtre, et non plus seulement dans la console.
+- ⬜ **Tests** FakeImGui mis à jour pour la nouvelle disposition.
+- ⬜ **Écoute et prise en main dans REAPER** par l'utilisateur.
+
+## Sprint 17 — Stabilisation et distribution (v1.0) ⬜
 
 - ⬜ **Paquet ReaPack** : `index.xml` et en-tête de métadonnées.
 - ⬜ **Documentation** dans `Docs/` : installation, création d'un style, format des données.

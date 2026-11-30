@@ -238,7 +238,9 @@ Test.Case("Chord guide: one text item per chord change", function()
     for _, section in ipairs(context.song) do
         expected = expected + #Harmony.Changes(section, 4)
     end
-    Test.Equal(#items, expected)
+    -- The band hits at the end of the bridge split its last D5 in two.
+    Test.Equal(#items, expected + 1)
+    Test.Equal(items[#items].info.P_NOTES, "E5 (end)")
 
     -- Intro: E5 E5 G5 A5 → E5 lasts two bars.
     Test.Equal(items[1].info.P_NOTES, "E5")
@@ -256,7 +258,13 @@ Test.Case("Automation: bus levels follow the section energy", function()
     local state, context = Build(style)
 
     local points = Track(state, "Drum Bus").envelopes.Volume.points
-    Test.Equal(#points, #context.song)
+    local ramps = 0
+    for _, section in ipairs(context.song) do
+        if require("Energy").IsRamp(section) then
+            ramps = ramps + 1
+        end
+    end
+    Test.Equal(#points, #context.song + ramps, "two points for each ramp")
     Test.Equal(points[1].shape, 1, "square points")
 
     -- Intro energy 0.3: -3 + 3 * 0.3 = -2.1 dB.
@@ -265,7 +273,8 @@ Test.Case("Automation: bus levels follow the section energy", function()
     -- Hall: louder in calm sections (0 dB at energy 0, -6 dB at energy 1).
     local hall = Track(state, "Hall").envelopes.Volume.points
     Test.Near(hall[1].value, 10 ^ (-1.8 / 20), 1e-9)
-    Test.Near(hall[3].value, 10 ^ (-6 / 20), 1e-9, "chorus at full energy")
+    -- Intro, verse, pre-chorus start and end, chorus.
+    Test.Near(hall[5].value, 10 ^ (-6 / 20), 1e-9, "chorus at full energy")
 end)
 
 Test.Case("Automation: tracks without automation have no envelope", function()

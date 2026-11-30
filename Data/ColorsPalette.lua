@@ -26,6 +26,8 @@ local Colors = {
 
     verse = {70, 110, 180},
 
+    pre_chorus = {110, 150, 200},
+
     chorus = {180, 90, 70},
 
     solo = {150, 90, 180},

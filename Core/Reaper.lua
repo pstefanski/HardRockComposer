@@ -519,12 +519,13 @@ function Reaper.GetVolumeEnvelope(track)
 end
 
 -- Adds a square point (the value holds until the next point).
-function Reaper.AddEnvelopePointDB(envelope, time, db)
+-- shape: 1 = square (holds until the next point, default), 0 = linear.
+function Reaper.AddEnvelopePointDB(envelope, time, db, shape)
 
     local mode = reaper.GetEnvelopeScalingMode(envelope)
     local value = reaper.ScaleToEnvelopeMode(mode, 10 ^ (db / 20))
 
-    reaper.InsertEnvelopePoint(envelope, time, value, 1, 0, false, true)
+    reaper.InsertEnvelopePoint(envelope, time, value, shape or 1, 0, false, true)
 
 end
 

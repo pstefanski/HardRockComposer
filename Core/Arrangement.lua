@@ -7,6 +7,8 @@ local MidiNotes = require("Patterns.MidiNotes")
 local DrumGroove = require("DrumGroove")
 local DrumKit = require("DrumKit")
 local DrumFill = require("DrumFill")
+local Energy = require("Energy")
+local Breaks = require("Breaks")
 
 --------------------------------------------------
 -- Writes the drum MIDI of every section.
@@ -19,11 +21,19 @@ local DrumFill = require("DrumFill")
 --
 --     patterns = { drums = { groove = "verse" } }
 --
+-- A second groove can take over the second half of the section, e.g. to
+-- lift a pre-chorus whose energy rises:
+--
+--     patterns = { drums = { groove = "verse", lift = "chorus" } }
+--
 -- or patterns written by hand:
 --
 --     patterns = { drums = { primary = "...", variation = "...", opening = "..." } }
 --
 -- With patterns, the variation plays every fourth bar.
+--
+-- Fills and transitions come from DrumFill; the bars of a break or of the
+-- ending play the hits of Breaks instead of the groove.
 --------------------------------------------------
 
 local Arrangement = {}
@@ -97,7 +107,7 @@ local function GeneratedEnding(kind, section, nextSection, setup)
 
             beats = 2
 
-            if nextSection and (nextSection.energy or 1) > (section.energy or 1) then
+            if nextSection and Energy.Start(nextSection) > Energy.End(section) then
                 beats = 3
             end
 
@@ -137,15 +147,28 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
     local definition = section.patterns.drums
 
-    local primaryId, variationId, openingId, groove
+    local primaryId, variationId, openingId, groove, lift
+
+    local function GrooveNamed(name)
+
+        local settings = registry.grooveSettings or {}
+
+        name = DrumGroove.Choose(name, settings.drum_seed)
+
+        local phrase = DrumGroove.Get(registry, name, section.feel)
+
+        if not phrase then
+            error("Unknown drum groove: " .. tostring(name))
+        end
+
+        return phrase
+
+    end
 
     if type(definition) == "table" and definition.groove then
 
-        groove = registry.grooves and registry.grooves[definition.groove]
-
-        if not groove then
-            error("Unknown drum groove: " .. tostring(definition.groove))
-        end
+        groove = GrooveNamed(definition.groove)
+        lift = definition.lift and GrooveNamed(definition.lift)
 
     elseif type(definition) == "string" then
 
@@ -233,6 +256,31 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
         end
 
+        -- The last hit of the song comes after a fill.
+        local before = section.bars - 1
+
+        if section.ending and before >= 1 and not fills[before] and not builds[before] then
+
+            local generator = DrumFill.Generator(setup.seed, section.id, before)
+
+            fills[before] = DrumFill.Fill(rules, setup.timing, generator, math.min(2, setup.timing.count))
+
+        end
+
+    end
+
+    -- Breaks (hits and ending) take their whole bar.
+    local breaks = {}
+
+    for bar = 1, section.bars do
+
+        breaks[bar] = Breaks.At(section, bar)
+
+        if breaks[bar] then
+            fills[bar] = nil
+            builds[bar] = nil
+        end
+
     end
 
     --------------------------------------------------
@@ -242,6 +290,9 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
     local state = options.state or {
         crashes = 0
     }
+
+    -- The lift groove takes the second half of the section.
+    local liftBar = section.bars // 2
 
     local segments = {}
 
@@ -265,7 +316,11 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
         local pattern = primary
 
-        if groove then
+        if lift and bar > liftBar then
+
+            pattern = DrumGroove.BarPattern(lift, bar - liftBar)
+
+        elseif groove then
 
             pattern = DrumGroove.BarPattern(groove, bar)
 
@@ -286,7 +341,11 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
         end
 
-        if builds[bar] then
+        if breaks[bar] then
+
+            pattern = Breaks.DrumPattern(breaks[bar], rules, setup.timing.barLength, state)
+
+        elseif builds[bar] then
 
             pattern = builds[bar]
 
@@ -408,7 +467,6 @@ function Arrangement.Apply(context, settings)
         if plan then
 
             local feel = {
-                energy = section.energy or 1,
                 humanization = settings.humanization,
                 swing = settings.swing,
                 offsets = offsets
@@ -421,6 +479,9 @@ function Arrangement.Apply(context, settings)
             local take = Reaper.GetActiveTake(item)
 
             for _, segment in ipairs(plan) do
+
+                -- The energy may rise across the section.
+                feel.energy = Energy.At(section, segment.bar)
 
                 MidiWriter.WriteBetween(take, segment.pattern, startQN + segment.barQN, segment.fromQN, segment.toQN,
                     feel)

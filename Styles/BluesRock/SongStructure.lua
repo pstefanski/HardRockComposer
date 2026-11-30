@@ -99,13 +99,13 @@ local SongStructure = {{
     id = "outro",
     name = "Outro",
     chords = {"E7"},
-    bars = 2,
+    bars = 1,
     color = "outro",
     energy = 1.0,
+    ending = "ring",
     patterns = {
         drums = {
-            opening = "bl_ending",
-            primary = "bl_rest"
+            groove = "chorus"
         }
     }
 }}

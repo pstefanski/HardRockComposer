@@ -40,6 +40,10 @@ Instead of starting from a static template, HardRock Composer generates a comple
   12/8 support and seeded song structure variants
 * Chord progressions per section: chord guide track and generated bass
   line (kick-locked, driving eighths or boogie)
+* Song arrangement: energy ramps (velocities and automation rise across a
+  section), pre-chorus lifts, half-time and double-time sections, band
+  hits played by drums and bass together, and real endings (ringing,
+  short or choked last hit)
 * Bus and reverb levels automated from the section energy
 * Optional count-in
 * ReaImGui window: style, tempo, key (chords transposed), structure and

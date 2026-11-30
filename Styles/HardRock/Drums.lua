@@ -162,8 +162,10 @@ Pattern("fill_big", "Big Drum Fill", {
 
 Drums.grooves = {
 
+    -- The intro draws one of three grooves (see SongStructure).
+
     -- Floor tom drive with tom answers.
-    intro = {
+    intro_toms = {
         phrase = 4,
         pulse = { voice = "floor_tom", every = 2, velocity = 96, accent = 108 },
         kick = { positions = {0}, velocity = 104, options = { {8, 0.5} } },
@@ -173,6 +175,27 @@ Drums.grooves = {
             { voice = "mid_tom", position = 15, chance = 0.6, velocity = 96 },
             { voice = "mid_tom", position = 3, chance = 0.3, velocity = 90 },
             { voice = "high_tom", position = 11, chance = 0.3, velocity = 94 }
+        }
+    },
+
+    -- Eighth notes on a tight hi-hat, kicks only: the band builds on it.
+    intro_hats = {
+        phrase = 4,
+        pulse = { voice = "closed_hat", every = 2, velocity = 70, accent = 90 },
+        kick = { positions = {0, 6}, velocity = 100, options = { {10, 0.4, 92}, {14, 0.2, 88} } }
+    },
+
+    -- Ride bell on the beats, ride in between, a straight backbeat.
+    intro_ride = {
+        phrase = 2,
+        pulse = { voice = "ride", positions = {2, 6, 10, 14}, velocity = 78 },
+        kick = { positions = {0, 8}, velocity = 104, options = { {10, 0.4, 96} } },
+        snare = { positions = {4, 12}, velocity = 100 },
+        extras = {
+            { voice = "ride_bell", position = 0, chance = 1, velocity = 96 },
+            { voice = "ride_bell", position = 4, chance = 1, velocity = 88 },
+            { voice = "ride_bell", position = 8, chance = 1, velocity = 94 },
+            { voice = "ride_bell", position = 12, chance = 1, velocity = 88 }
         }
     },
 
@@ -189,6 +212,18 @@ Drums.grooves = {
         },
         snare = { positions = {4, 12}, velocity = 114 },
         ghosts = { positions = {7, 15, 9, 1}, chance = 0.35, velocity = 34, max = 2 }
+    },
+
+    -- Quarter notes on the semi-open hi-hat, kicks pushing to the chorus.
+    pre_chorus = {
+        phrase = 2,
+        pulse = { voice = "semi_open_hat", every = 4, velocity = 92, accent = 100 },
+        kick = {
+            positions = {0, 8}, velocity = 114,
+            options = { {6, 0.5, 98}, {10, 0.5, 98}, {14, 0.3, 96} }
+        },
+        snare = { positions = {4, 12}, velocity = 116 },
+        opening = { voice = "crash", velocity = 118 }
     },
 
     -- Washy semi-open hi-hat, rimshots, crash on the first bar.
