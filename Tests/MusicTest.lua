@@ -423,3 +423,51 @@ Test.Case("Bass: a mode chosen for the song replaces the modes of the sections",
     Test.Equal(applied.settings.bass.mode, "boogie")
     Test.Equal(applied.structure[2].bass, nil)
 end)
+
+local function LastNoteOfBar(notes, bar)
+    local last
+    for _, note in ipairs(notes) do
+        if note.startPPQ < bar * 4 * PPQ and note.startPPQ >= (bar - 1) * 4 * PPQ then
+            last = note
+        end
+    end
+    return last
+end
+
+Test.Case("Bass: passing notes lead to the next chord", function()
+    local function VerseNotes(kinds)
+        local style = Load("HardRock", function(s)
+            s.settings.bass.approach = { chance = 1, kinds = kinds }
+        end)
+        local state = MockReaper.Reset()
+        local context = Builder.Build(style)
+        return (BassNotesOfSection(state, context, "verse_1"))
+    end
+
+    -- Verse: E5 E5 D5 A5 (E = 40, D = 50, A = 45).
+    local notes = VerseNotes({"chromatic"})
+    Test.Equal(LastNoteOfBar(notes, 1).pitch, 40, "no change, no passing note")
+    local pitch = LastNoteOfBar(notes, 2).pitch
+    Test.True(pitch == 49 or pitch == 51, "a semitone from D: " .. pitch)
+
+    notes = VerseNotes({"fifth"})
+    Test.Equal(LastNoteOfBar(notes, 3).pitch, 40, "E leads to A")
+
+    notes = VerseNotes({"scale"})
+    pitch = LastNoteOfBar(notes, 2).pitch
+    Test.True(pitch == 48 or pitch == 52, "a whole tone from D: " .. pitch)
+
+    -- Without approach, the root is kept.
+    local style = Load("HardRock")
+    local state = MockReaper.Reset()
+    local context = Builder.Build(style)
+    Test.Equal(LastNoteOfBar((BassNotesOfSection(state, context, "verse_1")), 2).pitch, 40)
+end)
+
+Test.Case("Validator: checks the passing notes of the bass", function()
+    local style = Load("HardRock")
+    style.settings.bass.approach = { chance = 2, kinds = {"chromatic", "blue"} }
+    local errors = Validate(style)
+    Test.Contains(errors, "bass.approach.chance must be between 0 and 1")
+    Test.Contains(errors, "unknown bass approach 'blue' (chromatic, fifth or scale)")
+end)

@@ -34,6 +34,12 @@ local BASS_MODES = {
     drive = true
 }
 
+local APPROACHES = {
+    chromatic = true,
+    fifth = true,
+    scale = true
+}
+
 local BASS_MODE_NAMES = "kick, eighths, boogie, octaves or drive"
 
 local BEAT_UNITS = {
@@ -178,6 +184,39 @@ local function ValidateSettings(report, settings)
 
             if bass.legato ~= nil and (type(bass.legato) ~= "number" or bass.legato <= 0 or bass.legato > 1) then
                 report:Add(where, "bass.legato must be between 0 and 1")
+            end
+
+            local approach = bass.approach
+
+            if approach ~= nil then
+
+                if type(approach) ~= "table" then
+
+                    report:Add(where, "bass.approach must be a table")
+
+                else
+
+                    if type(approach.chance) ~= "number" or approach.chance < 0 or approach.chance > 1 then
+                        report:Add(where, "bass.approach.chance must be between 0 and 1")
+                    end
+
+                    if approach.kinds ~= nil then
+
+                        if type(approach.kinds) ~= "table" or #approach.kinds == 0 then
+                            report:Add(where, "bass.approach.kinds must be a non-empty list")
+                        else
+                            for _, kind in ipairs(approach.kinds) do
+                                if not APPROACHES[kind] then
+                                    report:Add(where, "unknown bass approach '" .. tostring(kind) ..
+                                        "' (chromatic, fifth or scale)")
+                                end
+                            end
+                        end
+
+                    end
+
+                end
+
             end
 
             -- Leaves room for the boogie sixth (+9) above the register.

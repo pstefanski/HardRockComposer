@@ -6,6 +6,8 @@ local Arrangement = require("Arrangement")
 local Energy = require("Energy")
 local Breaks = require("Breaks")
 local MidiNotes = require("Patterns.MidiNotes")
+local Random = require("Random")
+local DrumGroove = require("DrumGroove")
 
 --------------------------------------------------
 -- Generates a bass line from the section chords.
@@ -14,7 +16,11 @@ local MidiNotes = require("Patterns.MidiNotes")
 --     mode = "kick" | "eighths" | "boogie" | "octaves" | "drive",
 --     velocity = 100,     -- base velocity
 --     legato = 0.9,       -- note length, as a share of the gap to the next note
---     lowest_note = 40    -- lowest MIDI note of the register (E2), optional
+--     lowest_note = 40,   -- lowest MIDI note of the register (E2), optional
+--     approach = {        -- passing notes, optional
+--         chance = 0.4,   -- chance of one before each chord change
+--         kinds = { "chromatic", "fifth", "scale" }   -- default: all three
+--     }
 -- }
 --
 --   kick     plays the chord root on every kick drum hit
@@ -22,6 +28,15 @@ local MidiNotes = require("Patterns.MidiNotes")
 --   boogie   shuffle root–5th–6th–5th, one interval per beat
 --   octaves  eighth notes alternating the root and its octave
 --   drive    root eighth notes, accented with the kick, muted in between
+--
+-- Before a chord change, the last note of the bar can lead to the next
+-- root (drawn with the drum seed):
+--
+--   chromatic  a semitone below (or above) the next root
+--   fifth      the fifth of the next root (a fourth below it)
+--   scale      a whole tone below (or above) the next root
+--
+-- The notes stay in the register: lowest_note to lowest_note + 24.
 --
 -- A section can choose its own mode:
 --
@@ -56,6 +71,78 @@ function Bass.ModeOf(section, mode)
 end
 
 local BOOGIE_INTERVALS = {0, 7, 9, 7}
+
+-- Span of the register above lowest_note.
+Bass.RANGE = 24
+
+local APPROACH_KINDS = {"chromatic", "fifth", "scale"}
+
+-- Pitch leading to `target` (a MIDI note of the register).
+local function ApproachPitch(kind, target, lowest, generator)
+
+    local below, above
+
+    if kind == "chromatic" then
+        below, above = target - 1, target + 1
+    elseif kind == "fifth" then
+        below, above = target - 5, target + 7
+    else
+        below, above = target - 2, target + 2
+    end
+
+    -- From below most of the time, from above when the register ends.
+    if below >= lowest and (kind == "fifth" or generator:Float() < 0.7) then
+        return below
+    end
+
+    if above <= lowest + Bass.RANGE then
+        return above
+    end
+
+    return below
+
+end
+
+-- Replaces the last note of the bar (or adds one on the last off-beat)
+-- with a passing note towards `targetRoot`.
+local function AddApproach(hits, approach, targetRoot, options, generator, barLength, beatLength)
+
+    local kinds = approach.kinds or APPROACH_KINDS
+    local kind = kinds[generator:Int(1, #kinds)]
+    local pitch = ApproachPitch(kind, Harmony.BassPitch(targetRoot, options.lowest), options.lowest, generator)
+
+    local last = hits[#hits]
+
+    if last and last.position >= barLength - beatLength then
+
+        last.pitch = pitch
+
+    else
+
+        table.insert(hits, {
+            position = barLength - beatLength // 2,
+            interval = 0,
+            pitch = pitch
+        })
+
+    end
+
+end
+
+-- Root of the chord that follows bar `bar`, or nil.
+local function NextRoot(section, nextSection, bar, qnPerBar)
+
+    local chord
+
+    if bar < section.bars then
+        chord = Harmony.ChordAt(section, bar * qnPerBar, qnPerBar)
+    elseif nextSection then
+        chord = Harmony.ChordAt(nextSection, 0, qnPerBar)
+    end
+
+    return chord and chord.bass
+
+end
 
 -- Kick positions (sixteenths) played in `bar` according to the drum plan.
 local function KickPositions(plan, bar)
@@ -201,7 +288,7 @@ local function BarNotes(section, bar, hits, options, qnPerBar, barLength)
         velocity = math.max(1, math.min(127, velocity))
 
         table.insert(notes, {
-            pitch = Harmony.BassPitch(chord.bass, options.lowest) + hit.interval,
+            pitch = hit.pitch or Harmony.BassPitch(chord.bass, options.lowest) + hit.interval,
             position = hit.position,
             length = hit.length or (nextPosition - hit.position) * (hit.legato or options.legato),
             velocity = velocity
@@ -231,8 +318,11 @@ function Bass.Apply(context, settings)
         mode = bass.mode or "kick",
         velocity = bass.velocity or 100,
         legato = bass.legato or 0.9,
-        lowest = bass.lowest_note or Harmony.BASS_LOW
+        lowest = bass.lowest_note or Harmony.BASS_LOW,
+        approach = bass.approach
     }
+
+    local _, beatLength = Timing.Beats(settings)
 
     local qnPerBar = Timing.QNPerBar(settings)
     local barLength = qnPerBar * 4
@@ -264,10 +354,28 @@ function Bass.Apply(context, settings)
                 local brk = Breaks.At(section, bar)
 
                 if brk then
-                    local _, beatLength = Timing.Beats(settings)
+
                     hits = Breaks.BassHits(brk, barLength, beatLength)
+
                 else
+
                     hits = Hits(Bass.ModeOf(section, options.mode), plan, bar, settings, barLength)
+
+                    local approach = options.approach
+
+                    if approach and (approach.chance or 0) > 0 then
+
+                        local current = Harmony.ChordAt(section, (bar - 1) * qnPerBar + qnPerBar - 1e-6, qnPerBar)
+                        local target = NextRoot(section, context.song[index + 1], bar, qnPerBar)
+                        local generator = Random.New(DrumGroove.Seed(settings.drum_seed,
+                            "bass:" .. tostring(section.id) .. "#" .. bar))
+
+                        if target and current and target ~= current.bass and generator:Float() < approach.chance then
+                            AddApproach(hits, approach, target, options, generator, barLength, beatLength)
+                        end
+
+                    end
+
                 end
 
                 local pattern = {
