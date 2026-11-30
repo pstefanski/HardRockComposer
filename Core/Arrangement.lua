@@ -126,7 +126,9 @@ end
 -- Returns the list of segments played in a section, in writing order:
 --
 --     { bar = 1..bars, barQN = offset from the section start,
---       pattern, fromQN, toQN }   -- window inside the bar, in QN
+--       pattern, fromQN, toQN,    -- window inside the bar, in QN
+--       transition = true }       -- the fill that hands over to the next
+--                                 -- section (or to the last hit of the song)
 --
 -- options = {
 --     previous = section,         -- the section before (for the arrival crash)
@@ -197,6 +199,8 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
     local builds = {}
     local arrivals = {}
 
+    local transitionBars = {}
+
     local transition = Transitions.Resolve(section, nextSection, setup.generated)
 
     if transition and transition.pattern then
@@ -211,12 +215,17 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
         end
 
         fills[section.bars] = fill
+        transitionBars[section.bars] = true
 
     elseif transition then
 
         local ending = GeneratedEnding(transition.kind, section, nextSection, setup)
 
         fills, builds = ending.fills, ending.builds
+
+        for bar in pairs(fills) do
+            transitionBars[bar] = true
+        end
 
     end
 
@@ -264,6 +273,7 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
             local generator = DrumFill.Generator(setup.seed, section.id, before)
 
             fills[before] = DrumFill.Fill(rules, setup.timing, generator, math.min(2, setup.timing.count))
+            transitionBars[before] = true
 
         end
 
@@ -296,7 +306,7 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
 
     local segments = {}
 
-    local function Add(bar, pattern, fromQN, toQN)
+    local function Add(bar, pattern, fromQN, toQN, isTransition)
 
         if toQN <= fromQN then
             return
@@ -307,7 +317,8 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
             barQN = (bar - 1) * qnPerBar,
             pattern = pattern,
             fromQN = fromQN,
-            toQN = toQN
+            toQN = toQN,
+            transition = isTransition or nil
         })
 
     end
@@ -367,7 +378,7 @@ function Arrangement.DrumPlan(section, nextSection, registry, qnPerBar, options)
             local fillStartQN = qnPerBar - (fill.transitionBeats or 1)
 
             Add(bar, pattern, 0, fillStartQN)
-            Add(bar, fill, fillStartQN, qnPerBar)
+            Add(bar, fill, fillStartQN, qnPerBar, transitionBars[bar])
 
         else
 

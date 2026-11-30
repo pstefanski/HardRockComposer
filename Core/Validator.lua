@@ -219,6 +219,10 @@ local function ValidateSettings(report, settings)
 
             end
 
+            if bass.fills ~= nil and (type(bass.fills) ~= "number" or bass.fills < 0 or bass.fills > 1) then
+                report:Add(where, "bass.fills must be between 0 and 1")
+            end
+
             -- Leaves room for the boogie sixth (+9) above the register.
             if bass.lowest_note ~= nil and
                 (not IsInteger(bass.lowest_note) or bass.lowest_note < 0 or bass.lowest_note > 107) then

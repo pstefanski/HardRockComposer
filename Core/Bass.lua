@@ -20,7 +20,8 @@ local DrumGroove = require("DrumGroove")
 --     approach = {        -- passing notes, optional
 --         chance = 0.4,   -- chance of one before each chord change
 --         kinds = { "chromatic", "fifth", "scale" }   -- default: all three
---     }
+--     },
+--     fills = 0.8         -- chance of a run with the drum fills, optional
 -- }
 --
 --   kick     plays the chord root on every kick drum hit
@@ -35,6 +36,11 @@ local DrumGroove = require("DrumGroove")
 --   chromatic  a semitone below (or above) the next root
 --   fifth      the fifth of the next root (a fourth below it)
 --   scale      a whole tone below (or above) the next root
+--
+-- When the drums hand over to the next section with a fill of 2 beats or
+-- more, the bass can play a run on the same beats, in eighth notes: the
+-- root, then up to 4 notes climbing (or falling) to the next root,
+-- chromatically or along the scale.
 --
 -- The notes stay in the register: lowest_note to lowest_note + 24.
 --
@@ -125,6 +131,84 @@ local function AddApproach(hits, approach, targetRoot, options, generator, barLe
             pitch = pitch
         })
 
+    end
+
+end
+
+-- Last notes of a run towards the target (offsets from the target).
+local RUNS = {
+    { -4, -3, -2, -1 },   -- chromatic, climbing
+    { 4, 3, 2, 1 },       -- chromatic, falling
+    { -9, -7, -5, -2 },   -- scale, climbing
+    { 7, 5, 3, 2 }        -- scale, falling
+}
+
+-- Start (in sixteenths) of the fill handing over to the next section in
+-- `bar`, when it lasts at least two beats.
+local function TransitionFillStart(plan, bar, qnPerBar)
+
+    for _, segment in ipairs(plan or {}) do
+
+        if segment.bar == bar and segment.transition and segment.toQN - segment.fromQN >= 2 - 1e-9 and
+            segment.toQN >= qnPerBar - 1e-9 then
+
+            return segment.fromQN * 4
+
+        end
+
+    end
+
+    return nil
+
+end
+
+-- Replaces the notes from `start` to the end of the bar with a run in
+-- eighth notes towards `targetRoot`.
+local function AddRun(hits, start, targetRoot, options, generator, barLength)
+
+    local target = Harmony.BassPitch(targetRoot, options.lowest)
+    local run = RUNS[generator:Int(1, #RUNS)]
+
+    -- A climbing run that would leave the register climbs to the octave.
+    if target + run[1] < options.lowest then
+        target = target + 12
+    end
+
+    local kept = {}
+
+    for _, hit in ipairs(hits) do
+        if hit.position < start then
+            table.insert(kept, hit)
+        end
+    end
+
+    local positions = {}
+
+    for position = math.ceil(start), barLength - 1, 2 do
+        table.insert(positions, position)
+    end
+
+    for index, position in ipairs(positions) do
+
+        -- The last notes of the run lead to the target; before them, the root.
+        local step = #run - (#positions - index)
+        local pitch = step >= 1 and target + run[step] or nil
+
+        table.insert(kept, {
+            position = position,
+            interval = 0,
+            pitch = pitch,
+            velocity = index * 2
+        })
+
+    end
+
+    for index = #hits, 1, -1 do
+        hits[index] = nil
+    end
+
+    for index, hit in ipairs(kept) do
+        hits[index] = hit
     end
 
 end
@@ -319,7 +403,8 @@ function Bass.Apply(context, settings)
         velocity = bass.velocity or 100,
         legato = bass.legato or 0.9,
         lowest = bass.lowest_note or Harmony.BASS_LOW,
-        approach = bass.approach
+        approach = bass.approach,
+        fills = bass.fills or 0
     }
 
     local _, beatLength = Timing.Beats(settings)
@@ -362,11 +447,25 @@ function Bass.Apply(context, settings)
                     hits = Hits(Bass.ModeOf(section, options.mode), plan, bar, settings, barLength)
 
                     local approach = options.approach
+                    local target = NextRoot(section, context.song[index + 1], bar, qnPerBar)
+                    local fillStart = target and options.fills > 0 and TransitionFillStart(plan, bar, qnPerBar)
 
-                    if approach and (approach.chance or 0) > 0 then
+                    if fillStart then
+
+                        local generator = Random.New(DrumGroove.Seed(settings.drum_seed,
+                            "bass-run:" .. tostring(section.id) .. "#" .. bar))
+
+                        if generator:Float() < options.fills then
+                            AddRun(hits, fillStart, target, options, generator, barLength)
+                        else
+                            fillStart = nil
+                        end
+
+                    end
+
+                    if not fillStart and approach and (approach.chance or 0) > 0 then
 
                         local current = Harmony.ChordAt(section, (bar - 1) * qnPerBar + qnPerBar - 1e-6, qnPerBar)
-                        local target = NextRoot(section, context.song[index + 1], bar, qnPerBar)
                         local generator = Random.New(DrumGroove.Seed(settings.drum_seed,
                             "bass:" .. tostring(section.id) .. "#" .. bar))
 

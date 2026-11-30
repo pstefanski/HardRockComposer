@@ -471,3 +471,35 @@ Test.Case("Validator: checks the passing notes of the bass", function()
     Test.Contains(errors, "bass.approach.chance must be between 0 and 1")
     Test.Contains(errors, "unknown bass approach 'blue' (chromatic, fifth or scale)")
 end)
+
+Test.Case("Bass: a run leads to the next section with the drum fill", function()
+    for seed = 1, 6 do
+        local style = Load("HardRock", function(s)
+            s.settings.bass.fills = 1
+            s.settings.drum_seed = seed
+        end)
+        local state = MockReaper.Reset()
+        local context = Builder.Build(style)
+        local notes, intro = BassNotesOfSection(state, context, "intro")
+
+        -- The intro (A5 in its last bar) hands over to the verse (E) with
+        -- a whole-bar fill: four roots, then four notes moving to E.
+        local lastBar = {}
+        for _, note in ipairs(notes) do
+            if note.startPPQ >= (intro.bars - 1) * 4 * PPQ then
+                table.insert(lastBar, note)
+            end
+        end
+        Test.Equal(#lastBar, 8, "eighth notes")
+        Test.Equal(lastBar[1].pitch, 45)
+        local run = {lastBar[5].pitch, lastBar[6].pitch, lastBar[7].pitch, lastBar[8].pitch}
+        local climbing = run[1] < run[2] and run[2] < run[3] and run[3] < run[4]
+        local falling = run[1] > run[2] and run[2] > run[3] and run[3] > run[4]
+        Test.True(climbing or falling, "seed " .. seed .. ": " .. table.concat(run, " "))
+        local gap = math.min(math.abs(run[4] - 40), math.abs(run[4] - 52))
+        Test.True(gap >= 1 and gap <= 2, "the run ends next to E")
+        for _, pitch in ipairs(run) do
+            Test.True(pitch >= 40 and pitch <= 64, "in the register")
+        end
+    end
+end)
