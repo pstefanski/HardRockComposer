@@ -60,11 +60,9 @@ local function Painter(ImGui, drawList, x, y, size, color)
         ImGui.DrawList_PathStroke(drawList, color, ImGui.DrawFlags_None, STROKE * s)
     end
 
-    function p.Fill(points)
-        for index = 1, #points, 2 do
-            ImGui.DrawList_PathLineTo(drawList, x + points[index] * s, y + points[index + 1] * s)
-        end
-        ImGui.DrawList_PathFillConcave(drawList, color)
+    function p.Triangle(x1, y1, x2, y2, x3, y3)
+        ImGui.DrawList_AddTriangleFilled(drawList, x + x1 * s, y + y1 * s, x + x2 * s, y + y2 * s, x + x3 * s,
+            y + y3 * s, color)
     end
 
     return p
@@ -140,9 +138,16 @@ function SHAPES.dot(p)
     p.Dot(8, 8, 5.5)
 end
 
--- The lightning bolt of the logo.
+-- The lightning bolt of the logo: the outline of the mockup
+-- (A 9.1,2.7  B 4.8,9.1  C 8,9.1  D 6.9,13.3  E 11.2,6.9  F 8,6.9),
+-- cut into four triangles.
 function SHAPES.bolt(p)
-    p.Fill({9.1, 2.7, 4.8, 9.1, 8, 9.1, 6.9, 13.3, 11.2, 6.9, 8, 6.9})
+    local ax, ay, bx, by, cx, cy = 9.07, 2.67, 4.8, 9.07, 8, 9.07
+    local dx, dy, ex, ey, fx, fy = 6.93, 13.33, 11.2, 6.93, 8, 6.93
+    p.Triangle(fx, fy, ax, ay, bx, by)
+    p.Triangle(fx, fy, bx, by, cx, cy)
+    p.Triangle(cx, cy, dx, dy, ex, ey)
+    p.Triangle(cx, cy, ex, ey, fx, fy)
 end
 
 Icons.NAMES = SHAPES

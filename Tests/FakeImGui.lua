@@ -445,7 +445,6 @@ function FakeImGui.New()
     api.DrawList_PathArcTo = NoOp
     api.DrawList_PathStroke = NoOp
     api.DrawList_PathLineTo = NoOp
-    api.DrawList_PathFillConcave = NoOp
     api.DrawList_AddCircle = NoOp
 
     -- The clip rects of a draw list must be balanced too.
