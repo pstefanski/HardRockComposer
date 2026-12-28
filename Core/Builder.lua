@@ -16,6 +16,7 @@ local ColorsPalette = require("ColorsPalette")
 local Project = require("Project")
 local Validator = require("Validator")
 local Config = require("Config")
+local Update = require("Update")
 
 local Builder = {}
 
@@ -23,8 +24,38 @@ local Builder = {}
 -- Build stages
 --------------------------------------------------
 
+-- `only` limits a stage to one mode: "generate" (a whole new project) or
+-- "update_midi" (see Update). The others run in both modes.
 local stages = {{
+    name = "Locate",
+    only = "update_midi",
+
+    apply = function(style, context)
+
+        Update.Locate(style.layout, context)
+
+    end
+}, {
+    name = "Tempo",
+    only = "update_midi",
+
+    apply = function(style, context)
+
+        Project.ApplyTempo(style.settings)
+
+    end
+}, {
+    name = "Clear",
+    only = "update_midi",
+
+    apply = function(style, context)
+
+        Update.Clear(context)
+
+    end
+}, {
     name = "Project",
+    only = "generate",
 
     apply = function(style, context)
 
@@ -33,6 +64,7 @@ local stages = {{
     end
 }, {
     name = "Tracks",
+    only = "generate",
 
     apply = function(style, context)
 
@@ -41,6 +73,7 @@ local stages = {{
     end
 }, {
     name = "Routing",
+    only = "generate",
 
     apply = function(style, context)
 
@@ -49,6 +82,7 @@ local stages = {{
     end
 }, {
     name = "Properties",
+    only = "generate",
 
     apply = function(style, context)
 
@@ -57,6 +91,7 @@ local stages = {{
     end
 }, {
     name = "Plugins",
+    only = "generate",
 
     apply = function(style, context)
 
@@ -135,8 +170,20 @@ local stages = {{
 -- Builder
 --------------------------------------------------
 
+Builder.MODES = {
+    generate = true,
+    update_midi = true
+}
+
 -- style: see StyleLoader.Load
-function Builder.Build(style)
+-- mode: "generate" (default) or "update_midi"
+function Builder.Build(style, mode)
+
+    mode = mode or "generate"
+
+    if not Builder.MODES[mode] then
+        error("Unknown build mode: " .. tostring(mode))
+    end
 
     Validator.Assert({
 
@@ -173,7 +220,9 @@ function Builder.Build(style)
 
     for _, stage in ipairs(stages) do
 
-        stage.apply(style, context)
+        if stage.only == nil or stage.only == mode then
+            stage.apply(style, context)
+        end
 
     end
 
