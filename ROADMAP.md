@@ -119,13 +119,13 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Tessiture** contrôlée par le validateur.
 - ✅ **Écoute dans REAPER** : phrasé, notes de passage et courses, avec MODO BASS 2.
 
-## Sprint 15 — Mise à jour du MIDI seul (v0.15) 🚧
+## Sprint 15 — Mise à jour du MIDI seul (v0.15) ✅
 
 - ✅ **Marquage** de tout ce que le script crée (`P_EXT:HRC_ID`) : pistes, items, marqueurs, régions.
 - ✅ **Mode `update_midi`** : réécrit le tempo, la structure, le MIDI, les accords et l'automation sans recréer les pistes, les plugins ni toucher aux prises audio.
 - ✅ **Projets plus anciens** : pistes retrouvées par leur nom, refus clair si une piste MIDI manque.
 - ✅ **Bouton « Update MIDI only »** dans la fenêtre.
-- ⬜ **Essai dans REAPER** : mise à jour d'un projet avec des prises audio, puis d'un projet généré avant ce sprint.
+- ✅ **Essai dans REAPER** : mise à jour d'un projet avec des prises audio, puis d'un projet généré avant ce sprint.
 
 ## Sprint 16 — Refonte de l'interface (v0.16) ⬜
 
