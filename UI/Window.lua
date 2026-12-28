@@ -121,13 +121,23 @@ function Window:Save()
 
 end
 
-function Window:Generate()
+-- mode: "generate" (default) or "update_midi" (see Generator.Run).
+function Window:Generate(mode)
 
     self:Save()
 
-    local ok, result = Generator.Run(self.style, self.options)
+    local ok, result = Generator.Run(self.style, self.options, mode)
 
-    if ok then
+    if ok and mode == "update_midi" then
+
+        self.result = {
+            ok = true,
+            update = true,
+            sections = #result.song,
+            warnings = result.update.warnings
+        }
+
+    elseif ok then
 
         self.result = {
             ok = true,
@@ -139,6 +149,7 @@ function Window:Generate()
 
         self.result = {
             ok = false,
+            update = mode == "update_midi",
             message = result
         }
 
@@ -539,7 +550,15 @@ function Window:DrawResult(ImGui, ctx)
 
     ImGui.Separator(ctx)
 
-    if result.ok then
+    if result.ok and result.update then
+
+        ImGui.TextColored(ctx, COLORS.ok, string.format("Updated %d sections (MIDI only).", result.sections))
+
+        for _, warning in ipairs(result.warnings) do
+            ImGui.TextColored(ctx, COLORS.fallback, warning)
+        end
+
+    elseif result.ok then
 
         local summary = result.summary
 
@@ -551,7 +570,7 @@ function Window:DrawResult(ImGui, ctx)
 
     else
 
-        ImGui.TextColored(ctx, COLORS.error, "Generation failed:")
+        ImGui.TextColored(ctx, COLORS.error, result.update and "Update failed:" or "Generation failed:")
         ImGui.TextWrapped(ctx, result.message)
 
     end
@@ -590,6 +609,17 @@ function Window:Frame(ImGui, ctx)
 
         if ImGui.Button(ctx, "Generate") then
             self:Generate()
+        end
+
+        ImGui.SameLine(ctx)
+
+        if ImGui.Button(ctx, "Update MIDI only") then
+            self:Generate("update_midi")
+        end
+
+        if ImGui.IsItemHovered(ctx) then
+            ImGui.SetTooltip(ctx, "Rewrites the tempo, the structure, the MIDI, the chords and the automation " ..
+                "of the current project.\nKeeps the tracks, the plugins, the routing and the recordings.")
         end
 
         if ImGui.BeginTabBar(ctx, "tabs") then
