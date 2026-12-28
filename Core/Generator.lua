@@ -13,7 +13,8 @@ local Session = require("Session")
 --
 --     local job = Generator.Start(style, options, mode)
 --     while job:Step() do
---         -- job.index, job.count, job.label: the stage about to run
+--         -- job.index, job.count, job.label: the stage about to run;
+--         -- job.stages: every stage, as { name, label }
 --     end
 --     -- job.ok, job.result: as returned by Generator.Run
 --------------------------------------------------
@@ -104,6 +105,7 @@ function Generator.Start(style, options, mode)
         mode = mode,
         index = 0,
         count = #stages,
+        stages = stages,
         label = stages[1].label,
         done = false
     }, Job)

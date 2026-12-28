@@ -2,30 +2,77 @@
 -- Stand-in for ReaImGui used to run the window in the tests.
 --
 -- Only the functions the window uses exist: calling any other one fails,
--- which catches typos. Widgets return "unchanged" unless the test scripted
--- an interaction:
+-- which catches typos. Every Push must be popped and every Begin ended,
+-- as in ReaImGui (see fake:AssertBalanced). Widgets return "unchanged"
+-- unless the test scripted an interaction:
 --
---     fake:Click("Generate")              -- next Button/SmallButton with this id
---     fake:Click("2/x")                   -- id inside PushID("2")
---     fake:Set("Key", 7)                  -- next widget with this id returns true, 7
+--     fake:Click("Generate")              -- next Button/InvisibleButton with this id
+--     fake:Click("Key/G")                 -- id inside PushID("Key")
+--     fake:Set("##tempo", 150)            -- next widget with this id returns true, 150
+--     fake:Drag("section/Energy in", -32) -- the knob is held and moved 32 px up
+--     fake:DoubleClick("Swing")           -- double-click on the item
+--     fake:DragDrop("block_5", "block_2") -- drags an item and drops it on another
+--                                         -- (on its left half; "after": right half)
 --     fake:Close()                        -- the window is closed on the next frame
+--
+-- The texts drawn (Text, TextColored, DrawList_AddText, ProgressBar and
+-- the labels of the buttons) are kept for fake:HasText.
 --------------------------------------------------
 
 local FakeImGui = {}
+
+-- Constants used by the window: any value, as long as they are distinct.
+local CONSTANTS = {
+    "Cond_FirstUseEver", "WindowFlags_NoCollapse", "TableFlags_None", "TableFlags_Borders", "TableFlags_RowBg",
+    "TableFlags_BordersInnerH", "TableColumnFlags_WidthFixed", "TableColumnFlags_WidthStretch", "ChildFlags_Borders",
+    "ChildFlags_AutoResizeY", "ChildFlags_AlwaysUseWindowPadding", "DragDropFlags_None",
+    "DragDropFlags_AcceptNoDrawDefaultRect", "DrawFlags_None", "MouseButton_Left", "Col_WindowBg", "Col_ChildBg",
+    "Col_PopupBg", "Col_Border", "Col_Text", "Col_TextDisabled", "Col_FrameBg", "Col_FrameBgHovered",
+    "Col_FrameBgActive", "Col_Button", "Col_ButtonHovered", "Col_ButtonActive", "Col_Header", "Col_HeaderHovered",
+    "Col_HeaderActive", "Col_Tab", "Col_TabHovered", "Col_TabSelected", "Col_TabSelectedOverline", "Col_TitleBg",
+    "Col_TitleBgActive", "Col_CheckMark", "Col_SliderGrab", "Col_SliderGrabActive", "Col_PlotHistogram",
+    "Col_Separator", "Col_TableHeaderBg", "Col_TableBorderLight", "Col_TableBorderStrong", "Col_TableRowBgAlt",
+    "Col_DragDropTarget", "Col_ScrollbarBg", "Col_ScrollbarGrab", "StyleVar_WindowPadding", "StyleVar_WindowRounding",
+    "StyleVar_ChildRounding", "StyleVar_FrameRounding", "StyleVar_PopupRounding", "StyleVar_GrabRounding",
+    "StyleVar_TabRounding", "StyleVar_ScrollbarRounding", "StyleVar_FramePadding", "StyleVar_ItemSpacing",
+    "StyleVar_FrameBorderSize"
+}
+
+-- Width of the content region, in pixels.
+local AVAILABLE_WIDTH = 860
 
 function FakeImGui.New()
 
     local fake = {
         texts = {},
-        calls = {},
         clicks = {},
         values = {},
+        drags = {},
+        doubleClicks = {},
         ids = {},
         disabled = {},
+        stacks = {
+            color = 0,
+            var = 0,
+            font = 0,
+            child = 0,
+            group = 0,
+            source = 0,
+            target = 0
+        },
+        lastItem = nil,
+        drop = nil,
+        payload = nil,
+        mouseX = 0,
+        time = 0,
         closing = false
     }
 
     local api = {}
+
+    for index, name in ipairs(CONSTANTS) do
+        api[name] = 1 << (index - 1)
+    end
 
     local function Id(label)
         if #fake.ids == 0 then
@@ -34,22 +81,9 @@ function FakeImGui.New()
         return table.concat(fake.ids, "/") .. "/" .. label
     end
 
-    local function Scripted(label)
-        local id = Id(label)
-        local value = fake.values[id]
-        if value ~= nil then
-            fake.values[id] = nil
-            return true, value
-        end
-        return false
-    end
-
-    local function Widget(label, current)
-        local changed, value = Scripted(label)
-        if changed then
-            return true, value
-        end
-        return false, current
+    local function Item(label)
+        fake.lastItem = Id(label)
+        return fake.lastItem
     end
 
     local function Disabled()
@@ -61,12 +95,19 @@ function FakeImGui.New()
         return false
     end
 
-    local function Clicked(label)
-        if Disabled() then
-            return false
+    local function Widget(label, current)
+        local id = Item(label)
+        local value = fake.values[id]
+        if value ~= nil then
+            fake.values[id] = nil
+            return true, value
         end
-        local id = Id(label)
-        if fake.clicks[id] then
+        return false, current
+    end
+
+    local function Clicked(label)
+        local id = Item(label)
+        if fake.clicks[id] and not Disabled() then
             fake.clicks[id] = nil
             return true
         end
@@ -74,14 +115,32 @@ function FakeImGui.New()
     end
 
     local function Text(_, text)
+        assert(type(text) == "string", "Text expects a string")
         table.insert(fake.texts, text)
     end
+
+    local function Push(stack)
+        fake.stacks[stack] = fake.stacks[stack] + 1
+    end
+
+    local function Pop(stack, count)
+        count = count or 1
+        assert(fake.stacks[stack] >= count, "Pop without Push: " .. stack)
+        fake.stacks[stack] = fake.stacks[stack] - count
+    end
+
+    local function NoOp() end
+
+    --------------------------------------------------
+    -- Window and layout
+    --------------------------------------------------
 
     function api.CreateContext()
         return {}
     end
 
-    function api.SetNextWindowSize() end
+    api.SetNextWindowSize = NoOp
+    api.SetNextWindowSizeConstraints = NoOp
 
     function api.Begin(_, _, open)
         fake.texts = {}
@@ -93,34 +152,22 @@ function FakeImGui.New()
         return true, true
     end
 
-    function api.End() end
-    function api.SameLine() end
-    function api.Spacing() end
-    function api.Separator() end
-    function api.SetNextItemWidth() end
-    function api.EndTabBar() end
-    function api.EndTabItem() end
-    function api.EndTable() end
-    function api.TableSetupColumn() end
-    function api.TableHeadersRow() end
-    function api.TableNextRow() end
-    function api.TableNextColumn() end
-    function api.SetTooltip() end
-
-    function api.BeginDisabled(_, disabled)
-        table.insert(fake.disabled, disabled ~= false)
-    end
-
-    function api.EndDisabled()
-        assert(#fake.disabled > 0, "EndDisabled without BeginDisabled")
-        table.remove(fake.disabled)
-    end
-
-    function api.ProgressBar(_, fraction, _, _, overlay)
-        assert(type(fraction) == "number" and fraction >= 0 and fraction <= 1, "ProgressBar expects 0..1")
-        fake.progress = fraction
-        Text(nil, overlay or "")
-    end
+    api.End = NoOp
+    api.SameLine = NoOp
+    api.Spacing = NoOp
+    api.Dummy = NoOp
+    api.AlignTextToFramePadding = NoOp
+    api.SetNextItemWidth = NoOp
+    api.SetCursorScreenPos = NoOp
+    api.EndTabBar = NoOp
+    api.EndTabItem = NoOp
+    api.EndTable = NoOp
+    api.TableSetupColumn = NoOp
+    api.TableHeadersRow = NoOp
+    api.TableNextRow = NoOp
+    api.TableNextColumn = NoOp
+    api.SetTooltip = NoOp
+    api.SetItemTooltip = NoOp
 
     function api.BeginTabBar()
         return true
@@ -130,12 +177,88 @@ function FakeImGui.New()
         return true
     end
 
-    function api.BeginTable()
+    function api.BeginTable(_, id, columns)
+        assert(type(id) == "string" and math.type(columns) == "integer", "BeginTable expects an id and columns")
         return true
     end
 
-    function api.IsItemHovered()
-        return false
+    function api.BeginChild(_, id)
+        assert(type(id) == "string", "BeginChild expects a string id")
+        Push("child")
+        return true
+    end
+
+    function api.EndChild()
+        Pop("child")
+    end
+
+    function api.BeginGroup()
+        Push("group")
+    end
+
+    function api.EndGroup()
+        Pop("group")
+    end
+
+    function api.GetContentRegionAvail()
+        return AVAILABLE_WIDTH, 600
+    end
+
+    function api.GetCursorScreenPos()
+        return 0, 0
+    end
+
+    function api.GetMousePos()
+        return fake.mouseX, 0
+    end
+
+    function api.CalcTextSize(_, text)
+        return #text * 7, 13
+    end
+
+    function api.GetTime()
+        return fake.time
+    end
+
+    --------------------------------------------------
+    -- Style
+    --------------------------------------------------
+
+    function api.PushStyleColor(_, index, color)
+        assert(math.type(index) == "integer" and math.type(color) == "integer", "PushStyleColor expects integers")
+        assert(color >= 0 and color <= 0xFFFFFFFF, "PushStyleColor expects an RGBA color")
+        Push("color")
+    end
+
+    function api.PopStyleColor(_, count)
+        Pop("color", count)
+    end
+
+    function api.PushStyleVar(_, index, value)
+        assert(math.type(index) == "integer" and type(value) == "number", "PushStyleVar expects a var and a number")
+        Push("var")
+    end
+
+    function api.PopStyleVar(_, count)
+        Pop("var", count)
+    end
+
+    function api.PushFont(_, font, size)
+        assert(font == nil and type(size) == "number", "PushFont expects nil and a size")
+        Push("font")
+    end
+
+    function api.PopFont()
+        Pop("font")
+    end
+
+    function api.BeginDisabled(_, disabled)
+        table.insert(fake.disabled, disabled ~= false)
+    end
+
+    function api.EndDisabled()
+        assert(#fake.disabled > 0, "EndDisabled without BeginDisabled")
+        table.remove(fake.disabled)
     end
 
     function api.PushID(_, id)
@@ -148,12 +271,42 @@ function FakeImGui.New()
         table.remove(fake.ids)
     end
 
+    --------------------------------------------------
+    -- Widgets
+    --------------------------------------------------
+
     function api.Button(_, label)
+        Text(nil, (label:gsub("##.*$", "")))
         return Clicked(label)
     end
 
-    function api.SmallButton(_, label)
+    function api.InvisibleButton(_, label, width, height)
+        assert(width > 0 and height > 0, "InvisibleButton needs a size: " .. label)
         return Clicked(label)
+    end
+
+    function api.IsItemHovered()
+        return fake.doubleClicks[fake.lastItem] == true
+    end
+
+    function api.IsMouseDoubleClicked()
+        local id = fake.lastItem
+        if fake.doubleClicks[id] then
+            fake.doubleClicks[id] = nil
+            return true
+        end
+        return false
+    end
+
+    function api.IsItemActive()
+        return fake.drags[fake.lastItem] ~= nil
+    end
+
+    function api.GetMouseDelta()
+        local id = fake.lastItem
+        local dy = fake.drags[id] or 0
+        fake.drags[id] = nil
+        return 0, dy
     end
 
     function api.Combo(_, label, current, items)
@@ -177,42 +330,91 @@ function FakeImGui.New()
         return Widget(label, value)
     end
 
-    function api.SliderInt(_, label, value, min, max)
-        assert(math.type(value) == "integer" and math.type(min) == "integer" and math.type(max) == "integer",
-            "SliderInt expects integers for " .. label)
-        return Widget(label, value)
-    end
-
-    function api.SliderDouble(_, label, value, min, max)
-        assert(type(value) == "number" and type(min) == "number" and type(max) == "number",
-            "SliderDouble expects numbers for " .. label)
-        return Widget(label, value)
-    end
-
-    function api.RadioButtonEx(_, label, value, button)
-        assert(math.type(value) == "integer" and math.type(button) == "integer",
-            "RadioButtonEx expects integers for " .. label)
-        if Scripted(label) then
-            return true, button
-        end
-        return false, value
+    function api.ProgressBar(_, fraction, _, _, overlay)
+        assert(type(fraction) == "number" and fraction >= 0 and fraction <= 1, "ProgressBar expects 0..1")
+        fake.progress = fraction
+        Text(nil, overlay or "")
     end
 
     api.Text = Text
     api.TextDisabled = Text
     api.TextWrapped = Text
-    api.SeparatorText = Text
 
     function api.TextColored(_, color, text)
         assert(math.type(color) == "integer", "TextColored expects an RGBA integer")
         Text(nil, text)
     end
 
-    api.Cond_FirstUseEver = 1 << 0
-    api.TableFlags_Borders = 1 << 1
-    api.TableFlags_RowBg = 1 << 2
-    api.TableColumnFlags_WidthFixed = 1 << 3
-    api.TableColumnFlags_WidthStretch = 1 << 4
+    --------------------------------------------------
+    -- Drag and drop
+    --------------------------------------------------
+
+    function api.BeginDragDropSource()
+        if fake.drop and fake.drop.source == fake.lastItem then
+            Push("source")
+            return true
+        end
+        return false
+    end
+
+    function api.SetDragDropPayload(_, kind, data)
+        assert(fake.stacks.source > 0, "SetDragDropPayload outside a drag source")
+        assert(type(kind) == "string" and #kind <= 32 and type(data) == "string", "payload: type and string data")
+        fake.payload = {
+            kind = kind,
+            data = data
+        }
+        return true
+    end
+
+    function api.EndDragDropSource()
+        Pop("source")
+    end
+
+    function api.BeginDragDropTarget()
+        if fake.payload and fake.drop and fake.drop.target == fake.lastItem then
+            Push("target")
+            return true
+        end
+        return false
+    end
+
+    function api.AcceptDragDropPayload(_, kind)
+        assert(fake.stacks.target > 0, "AcceptDragDropPayload outside a drop target")
+        local payload = fake.payload
+        if payload and payload.kind == kind then
+            fake.payload, fake.drop = nil, nil
+            fake.mouseX = 0
+            return true, payload.data
+        end
+        return false
+    end
+
+    function api.EndDragDropTarget()
+        Pop("target")
+    end
+
+    --------------------------------------------------
+    -- Drawing
+    --------------------------------------------------
+
+    function api.GetWindowDrawList()
+        return {}
+    end
+
+    api.DrawList_AddRect = NoOp
+    api.DrawList_AddRectFilled = NoOp
+    api.DrawList_AddCircleFilled = NoOp
+    api.DrawList_AddLine = NoOp
+    api.DrawList_AddTriangleFilled = NoOp
+    api.DrawList_PathArcTo = NoOp
+    api.DrawList_PathStroke = NoOp
+
+    function api.DrawList_AddText(_, x, y, color, text)
+        assert(type(x) == "number" and type(y) == "number" and math.type(color) == "integer",
+            "DrawList_AddText expects a position and a color")
+        Text(nil, text)
+    end
 
     setmetatable(api, {
         __index = function(_, name)
@@ -222,12 +424,33 @@ function FakeImGui.New()
 
     fake.api = api
 
+    --------------------------------------------------
+    -- Scripting
+    --------------------------------------------------
+
     function fake:Click(id)
         self.clicks[id] = true
     end
 
     function fake:Set(id, value)
         self.values[id] = value
+    end
+
+    function fake:Drag(id, dy)
+        self.drags[id] = dy
+    end
+
+    function fake:DoubleClick(id)
+        self.doubleClicks[id] = true
+    end
+
+    function fake:DragDrop(source, target, side)
+        self.drop = {
+            source = source,
+            target = target
+        }
+        self.payload = nil
+        self.mouseX = side == "after" and math.huge or -math.huge
     end
 
     function fake:Close()
@@ -241,6 +464,15 @@ function FakeImGui.New()
             end
         end
         return false
+    end
+
+    -- Every Push popped, every Begin ended: ReaImGui fails otherwise.
+    function fake:AssertBalanced()
+        for stack, depth in pairs(self.stacks) do
+            assert(depth == 0, "unbalanced " .. stack .. " stack: " .. depth)
+        end
+        assert(#self.ids == 0, "unbalanced PushID")
+        assert(#self.disabled == 0, "unbalanced BeginDisabled")
     end
 
     return fake
