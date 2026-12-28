@@ -128,6 +128,7 @@ Test.Case("Session: sections can be edited, reordered, duplicated and skipped", 
     options.sections[1].bars = 2
     options.sections[1].name = "Count"
     options.sections[2].energy = 0.5
+    options.sections[2].energy_end = 0.5
     Session.DuplicateSection(options, 3)              -- chorus_1 twice
     Session.MoveSection(options, 2, -1)               -- verse_1 first
     options.sections[7].play = "always"               -- bridge (was seed)
@@ -181,6 +182,148 @@ Test.Case("Session: the last section cannot be removed, moves stay in range", fu
         Test.True(Session.RemoveSection(options, 1))
     end
     Test.True(not Session.RemoveSection(options, 1))
+end)
+
+Test.Case("Session: section feel, groove, bass, hits and ending reach the style", function()
+    local style = Style("HardRock")
+    local options = Session.Defaults(style)
+    local bridge = options.sections[8]
+    Test.Equal(bridge.source, "bridge")
+    Test.Equal(bridge.feel, "half_time")
+    Test.Equal(table.concat(bridge.hits.positions, ","), "0,6,12")
+    Test.Equal(bridge.hits.choke, true)
+    Test.Equal(options.sections[10].ending, "ring")
+    Test.Equal(options.sections[1].bass, "style")
+
+    local verse = options.sections[2]
+    verse.feel = "double_time"
+    verse.groove = "chorus"
+    verse.bass = "octaves"
+    verse.hits = {positions = {12, 0}, choke = false}
+    verse.ending = "choke"
+    bridge.feel = "normal"
+    bridge.bars = 4
+    bridge.hits = {positions = {}, choke = true}
+    bridge.play = "always"
+    options.sections[10].ending = "none"
+
+    local applied = Session.Apply(style, options)
+    local s = applied.structure
+    Test.Equal(s[2].feel, "double_time")
+    Test.Equal(s[2].patterns.drums.groove, "chorus")
+    Test.Equal(s[2].bass.mode, "octaves")
+    Test.Equal(s[2].hits[1].bar, 16, "hits on the last bar")
+    Test.Equal(table.concat(s[2].hits[1].positions, ","), "0,12", "sorted")
+    Test.Equal(s[2].hits[1].choke, false)
+    Test.Equal(s[2].ending, "choke")
+    Test.Equal(s[8].feel, nil, "normal feel")
+    Test.Equal(s[8].hits, nil, "no hits left")
+    Test.Equal(s[10].ending, nil)
+    Test.Equal(style.structure[2].patterns.drums.groove, "verse", "the style is not modified")
+
+    local errors = Validator.Validate({
+        layout = applied.layout,
+        structure = applied.structure,
+        patternSets = applied.patternSets,
+        grooves = applied.grooves,
+        fills = applied.fills,
+        settings = applied.settings,
+        palette = require("ColorsPalette")
+    })
+    Test.Equal(#errors, 0, table.concat(errors, "\n"))
+end)
+
+Test.Case("Session: a shorter section keeps valid hits", function()
+    local style = Style("HardRock")
+    local options = Session.Defaults(style)
+    options.sections[8].bars = 2
+    local applied = Session.Apply(style, options)
+    Test.Equal(applied.structure[8].hits[1].bar, 2, "the hits follow the last bar")
+end)
+
+Test.Case("Session: a global bass mode wins over the sections", function()
+    local style = Style("HardRock")
+    local options = Session.Defaults(style)
+    options.sections[1].bass = "drive"
+    options.bass_line = "eighths"
+    local applied = Session.Apply(style, options)
+    Test.Equal(applied.structure[1].bass, nil)
+    Test.Equal(applied.settings.bass.mode, "eighths")
+end)
+
+Test.Case("Session: humanize, passing notes and runs scale the style", function()
+    local style = Style("HardRock")
+    local options = Session.Defaults(style)
+    Test.Equal(options.humanize, 1)
+    Test.Equal(options.approach, 0.35)
+    Test.Equal(options.runs, 0.7)
+
+    local same = Session.Apply(style, options).settings
+    Test.Equal(same.humanization.velocity, 8)
+    Test.Equal(same.bass.approach.chance, 0.35)
+    Test.Equal(same.bass.fills, 0.7)
+
+    options.humanize = 1.5
+    options.approach = 0
+    options.runs = 0.2
+    local applied = Session.Apply(style, options).settings
+    Test.Equal(applied.humanization.velocity, 12)
+    Test.Equal(applied.humanization.timing, 12)
+    Test.Equal(applied.bass.approach, nil)
+    Test.Equal(applied.bass.fills, 0.2)
+
+    options.humanize = 0
+    Test.Equal(Session.Apply(style, options).settings.humanization.enabled, false)
+end)
+
+Test.Case("Session: sections are dragged to a position and added from the style", function()
+    local style = Style("HardRock")
+    local options = Session.Defaults(style)
+    Test.True(Session.MoveSectionTo(options, 1, 3))
+    Test.Equal(options.sections[3].source, "intro")
+    Test.Equal(options.sections[1].source, "verse_1")
+    Test.True(Session.MoveSectionTo(options, 3, 99), "clamped to the end")
+    Test.Equal(options.sections[#options.sections].source, "intro")
+    Test.True(not Session.MoveSectionTo(options, 2, 2))
+
+    Test.True(Session.InsertSection(style, options, "solo", 1))
+    Test.Equal(options.sections[1].source, "solo")
+    Test.Equal(options.sections[1].energy_end, 1.0)
+    Test.True(Session.InsertSection(style, options, "outro", 99))
+    Test.Equal(options.sections[#options.sections].source, "outro")
+    Test.True(not Session.InsertSection(style, options, "polka", 1))
+end)
+
+Test.Case("Session: section choices are repaired when loaded", function()
+    local style = Style("HardRock")
+    local options = Session.Normalize(style, {
+        style = "HardRock",
+        humanize = 5,
+        approach = 0.5,
+        runs = -1,
+        sections = {
+            {source = "verse_1", feel = "waltz", groove = "polka", bass = "slap", ending = "fade",
+             hits = {positions = {3, 3, 40, 1.5, 0}, choke = "yes"}, energy_end = 2},
+            {source = "chorus_1", feel = "half_time", groove = "solo", bass = "kick", ending = "hit"}
+        }
+    })
+    Test.Equal(options.humanize, 1)
+    Test.Equal(options.approach, 0.5)
+    Test.Equal(options.runs, 0.7)
+    local verse, chorus = options.sections[1], options.sections[2]
+    Test.Equal(verse.feel, "normal")
+    Test.Equal(verse.groove, "auto")
+    Test.Equal(verse.bass, "style")
+    Test.Equal(verse.ending, "none")
+    Test.Equal(table.concat(verse.hits.positions, ","), "0,3", "valid, unique, sorted")
+    Test.Equal(verse.hits.choke, false)
+    Test.Equal(verse.energy_end, 0.6)
+    Test.Equal(chorus.feel, "half_time")
+    Test.Equal(chorus.groove, "solo")
+    Test.Equal(chorus.bass, "kick")
+    Test.Equal(chorus.ending, "hit")
+    Test.Equal(#Session.Grooves(style), 8)
+    Test.Equal(Session.Steps(Style("BluesRock")), 24, "12/8")
 end)
 
 --------------------------------------------------
