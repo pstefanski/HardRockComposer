@@ -127,7 +127,7 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Bouton « Update MIDI only »** dans la fenêtre.
 - ✅ **Essai dans REAPER** : mise à jour d'un projet avec des prises audio, puis d'un projet généré avant ce sprint.
 
-## Sprint 16 — Refonte de l'interface (v0.16) 🚧
+## Sprint 16 — Refonte de l'interface (v0.16) ✅
 
 Objectif : une fenêtre lisible et intuitive, qui expose les possibilités ajoutées depuis le sprint 9 sans noyer l'utilisateur.
 
@@ -142,7 +142,7 @@ Objectif : une fenêtre lisible et intuitive, qui expose les possibilités ajout
 - ✅ **Barre de progression** pendant la génération et la mise à jour : la construction avance d'une étape par image de la fenêtre (coroutine), avec le nom de l'étape en cours (pistes, plugins, batterie, basse…). À vérifier dans REAPER : un seul point d'annulation pour toute la génération, et une fenêtre qui reste réactive.
 - ✅ **Fermeture à la fin** : la fenêtre se ferme quand la génération ou la mise à jour réussit (le résumé reste dans la console de REAPER) ; elle reste ouverte pour afficher l'erreur en cas d'échec, ou les avertissements d'une mise à jour.
 - ✅ **Tests** FakeImGui mis à jour pour la nouvelle disposition.
-- ⬜ **Écoute et prise en main dans REAPER** par l'utilisateur.
+- ✅ **Écoute et prise en main dans REAPER** par l'utilisateur.
 
 ## Sprint 17 — Stabilisation et distribution (v1.0) ⬜
 
