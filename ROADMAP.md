@@ -110,14 +110,14 @@ Constat : un style déclare un pattern d'une mesure rejoué à l'identique, avec
 - ✅ **Intros variées** : une section peut proposer plusieurs grooves, tirés avec le seed de batterie.
 - ✅ **Écoute dans REAPER** : rampes, half-time, breaks, fins et intros.
 
-## Sprint 14 — Basse plus vivante (v0.14) 🚧
+## Sprint 14 — Basse plus vivante (v0.14) ✅
 
 - ✅ **Notes de passage** avant les changements d'accord (chromatique, quinte, gamme), selon le seed.
 - ✅ **Phrasé par section** et nouveaux modes `octaves` et `drive`.
 - ✅ **Fills de basse** synchronisés avec ceux de la batterie, vers la fondamentale de la section suivante.
 - ✅ **Breaks** : la basse joue les coups d'ensemble et se tait entre eux (livré au sprint 13).
 - ✅ **Tessiture** contrôlée par le validateur.
-- ⬜ **Écoute dans REAPER** : phrasé, notes de passage et courses.
+- ✅ **Écoute dans REAPER** : phrasé, notes de passage et courses, avec MODO BASS 2.
 
 ## Sprint 15 — Mise à jour du MIDI seul (v0.15) ⬜
 
