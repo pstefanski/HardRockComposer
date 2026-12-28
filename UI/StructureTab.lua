@@ -21,8 +21,9 @@ local MIN_BLOCK = 46
 local END_ZONE = 34
 -- Width of the resize handle on the right edge of a block.
 local HANDLE = 8
--- Size of the trash button in the top right corner of a block.
-local TRASH = 18
+-- Size of the trash button in the top right corner of a block; its icon
+-- is drawn at 16 px, the size of the icon grid.
+local TRASH = 20
 
 -- Drag and drop payloads.
 local SECTION = "HRC_SECTION"
@@ -176,7 +177,7 @@ local function DropTarget(ImGui, ctx, drawList, slot, lineX, y)
 end
 
 -- The trash button of a block. Returns the action to remove it.
-local function DrawTrash(window, ImGui, ctx, drawList, index, section, x, y, textColor)
+local function DrawTrash(window, ImGui, ctx, drawList, index, section, x, y, color, textColor)
 
     local action = nil
 
@@ -189,12 +190,20 @@ local function DrawTrash(window, ImGui, ctx, drawList, index, section, x, y, tex
     local hovered = ImGui.IsItemHovered(ctx)
 
     if hovered then
-        ImGui.DrawList_AddRectFilled(drawList, x, y, x + TRASH, y + TRASH, 0x00000040, 4)
+        ImGui.DrawList_AddRectFilled(drawList, x, y, x + TRASH, y + TRASH, Theme.Shade(color, -0.25), 5)
         ImGui.SetTooltip(ctx, "Remove " .. section.name)
     end
 
-    Icons.Draw(ImGui, drawList, "trash", x + 2, y + 2, TRASH - 4, hovered and Theme.colors.white or
-        Theme.Alpha(textColor, 0.75))
+    -- Opaque: a translucent color shows darker where two strokes meet.
+    local iconColor = textColor
+
+    if hovered then
+        iconColor = Theme.colors.white
+    elseif color & 0xFF == 0xFF then
+        iconColor = Theme.Mix(color, textColor, 0.8)
+    end
+
+    Icons.Draw(ImGui, drawList, "trash", x + 2, y + 2, TRASH - 4, iconColor)
 
     return action
 
@@ -339,8 +348,8 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
     ImGui.DrawList_AddText(drawList, x + 7, y + 30, Theme.Alpha(textColor, 0.8), Fit(ImGui, ctx, detail, width - 12))
 
     if trash then
-        action = DrawTrash(window, ImGui, ctx, drawList, index, section, x + width - TRASH - 5, y + 5, textColor) or
-            action
+        action = DrawTrash(window, ImGui, ctx, drawList, index, section, x + width - TRASH - 4, y + 4, color,
+            textColor) or action
     end
 
     DrawResizeHandle(window, ImGui, ctx, drawList, index, section, x, y, width)

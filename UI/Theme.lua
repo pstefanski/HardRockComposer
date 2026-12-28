@@ -62,6 +62,20 @@ function Theme.Alpha(color, alpha)
 
 end
 
+-- An opaque color between a and b (t = 0 gives a, t = 1 gives b).
+function Theme.Mix(a, b, t)
+
+    local mixed = 0xFF
+
+    for _, shift in ipairs({8, 16, 24}) do
+        local from, to = (a >> shift) & 0xFF, (b >> shift) & 0xFF
+        mixed = mixed | (math.floor(from + (to - from) * t + 0.5) << shift)
+    end
+
+    return mixed
+
+end
+
 -- The color of a section, as its REAPER region (Data/ColorsPalette).
 function Theme.SectionColor(name)
 

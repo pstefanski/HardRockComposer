@@ -196,12 +196,14 @@ function SHAPES.grip(p)
     end
 end
 
+-- The bin floats under its lid. The icon is drawn in an opaque color, so
+-- the handle may meet the lid without showing a darker joint.
 function SHAPES.trash(p)
-    p.Line(2.25, 4.25, 13.75, 4.25)
-    p.Path(Rounded({6, 4.25, 6, 2.25, 10, 2.25, 10, 4.25}, 0.8, false))
-    p.Path(Rounded({3.75, 4.25, 4.6, 13.75, 11.4, 13.75, 12.25, 4.25}, 1.2, false))
-    p.Line(6.75, 7, 6.75, 11)
-    p.Line(9.25, 7, 9.25, 11)
+    p.Line(2, 4, 14, 4)
+    p.Path(Rounded({6, 4, 6, 1.75, 10, 1.75, 10, 4}, 1, false))
+    p.Path(Rounded({3.75, 6, 4.5, 14.25, 11.5, 14.25, 12.25, 6}, 1.5, false))
+    p.Line(6.75, 8, 6.75, 11.75)
+    p.Line(9.25, 8, 9.25, 11.75)
 end
 
 function SHAPES.check(p)
