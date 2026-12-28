@@ -28,7 +28,7 @@ local CONSTANTS = {
     "Cond_FirstUseEver", "WindowFlags_NoCollapse", "TableFlags_None", "TableFlags_SizingStretchSame", "TableFlags_Borders", "TableFlags_RowBg",
     "TableFlags_BordersInnerH", "TableColumnFlags_WidthFixed", "TableColumnFlags_WidthStretch", "ChildFlags_Borders",
     "ChildFlags_AutoResizeY", "ChildFlags_AlwaysUseWindowPadding", "DragDropFlags_None",
-    "DragDropFlags_AcceptNoDrawDefaultRect", "DrawFlags_None", "MouseButton_Left", "Col_WindowBg", "Col_ChildBg",
+    "DragDropFlags_AcceptNoDrawDefaultRect", "DrawFlags_None", "DrawFlags_Closed", "MouseButton_Left", "Col_WindowBg", "Col_ChildBg",
     "Col_PopupBg", "Col_Border", "Col_Text", "Col_TextDisabled", "Col_FrameBg", "Col_FrameBgHovered",
     "Col_FrameBgActive", "Col_Button", "Col_ButtonHovered", "Col_ButtonActive", "Col_Header", "Col_HeaderHovered",
     "Col_HeaderActive", "Col_Tab", "Col_TabHovered", "Col_TabSelected", "Col_TabSelectedOverline", "Col_TitleBg",
@@ -452,6 +452,7 @@ function FakeImGui.New()
     api.DrawList_AddTriangleFilled = NoOp
     api.DrawList_PathArcTo = NoOp
     api.DrawList_PathStroke = NoOp
+    api.DrawList_PathFillConvex = NoOp
     api.DrawList_PathLineTo = NoOp
     api.DrawList_AddCircle = NoOp
 
