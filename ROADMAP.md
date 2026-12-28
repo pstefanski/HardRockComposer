@@ -138,6 +138,8 @@ Objectif : une fenêtre lisible et intuitive, qui expose les possibilités ajout
 - ⬜ **Panneau de section** : tous les réglages, dont ceux qui ne sont aujourd'hui accessibles que dans les fichiers de style : rampe d'énergie (début et fin), transition, feel, groove, fin du morceau, coups d'ensemble.
 - ⬜ **Libellés clairs** : textes explicites à la place de « Up », « Dn », « + », « x », infobulles sur chaque réglage, unités affichées (mesures, durée).
 - ⬜ **Retours dans la fenêtre** : erreurs de validation et résultat de la génération affichés dans la fenêtre, et non plus seulement dans la console.
+- ⬜ **Barre de progression** pendant la génération et la mise à jour : la construction avance d'une étape par image de la fenêtre (coroutine), avec le nom de l'étape en cours (pistes, plugins, batterie, basse…). À vérifier dans REAPER : un seul point d'annulation pour toute la génération, et une fenêtre qui reste réactive.
+- ⬜ **Fermeture à la fin** : la fenêtre se ferme quand la génération ou la mise à jour réussit (le résumé reste dans la console de REAPER) ; elle reste ouverte et affiche l'erreur en cas d'échec.
 - ⬜ **Tests** FakeImGui mis à jour pour la nouvelle disposition.
 - ⬜ **Écoute et prise en main dans REAPER** par l'utilisateur.
 
