@@ -649,6 +649,12 @@ un losange pour des coups d'ensemble et un carré pour une fin.
 - Glisser une section de la bibliothèque l'ajoute avec ses valeurs par
   défaut (`Session.InsertSection`) ; un clic l'ajoute après la section
   choisie.
+- Tirer le bord droit d'un bloc change ses mesures (de 1 à 256). L'échelle
+  en pixels par mesure est prise au début du geste, pour que la frise ne
+  bouge pas sous la souris pendant que les blocs se redimensionnent.
+- La corbeille en haut à droite d'un bloc supprime la section
+  (`Session.RemoveSection`). Elle n'apparaît pas s'il ne reste qu'une
+  section.
 
 ## Choix d'une section
 

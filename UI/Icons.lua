@@ -126,6 +126,14 @@ function SHAPES.grip(p)
     end
 end
 
+function SHAPES.trash(p)
+    p.Line(2.5, 4, 13.5, 4)
+    p.Path({6, 4, 6, 2.5, 10, 2.5, 10, 4})
+    p.Path({3.8, 4, 4.8, 14, 11.2, 14, 12.2, 4})
+    p.Line(6.7, 6.5, 6.9, 11.5)
+    p.Line(9.3, 6.5, 9.1, 11.5)
+end
+
 function SHAPES.check(p)
     p.Path({3, 8.5, 6.5, 12, 13, 4.5}, 2)
 end

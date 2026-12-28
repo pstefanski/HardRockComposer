@@ -19,6 +19,10 @@ local ENERGY_HEIGHT = 46
 local GAP = 4
 local MIN_BLOCK = 46
 local END_ZONE = 34
+-- Width of the resize handle on the right edge of a block.
+local HANDLE = 8
+-- Size of the trash button in the top right corner of a block.
+local TRASH = 18
 
 -- Drag and drop payloads.
 local SECTION = "HRC_SECTION"
@@ -171,13 +175,86 @@ local function DropTarget(ImGui, ctx, drawList, slot, lineX, y)
 
 end
 
-local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, width)
+-- The trash button of a block. Returns the action to remove it.
+local function DrawTrash(window, ImGui, ctx, drawList, index, section, x, y, textColor)
+
+    local action = nil
+
+    ImGui.SetCursorScreenPos(ctx, x, y)
+
+    if ImGui.InvisibleButton(ctx, "remove_" .. index, TRASH, TRASH) then
+        action = {"remove", index}
+    end
+
+    local hovered = ImGui.IsItemHovered(ctx)
+
+    if hovered then
+        ImGui.DrawList_AddRectFilled(drawList, x, y, x + TRASH, y + TRASH, 0x00000040, 4)
+        ImGui.SetTooltip(ctx, "Remove " .. section.name)
+    end
+
+    Icons.Draw(ImGui, drawList, "trash", x + 2, y + 2, TRASH - 4, hovered and Theme.colors.white or
+        Theme.Alpha(textColor, 0.75))
+
+    return action
+
+end
+
+-- The right edge of a block: drag it to change the number of bars. The
+-- scale (pixels per bar) is kept from the start of the drag, so that the
+-- track does not move under the mouse while the bars change.
+local function DrawResizeHandle(window, ImGui, ctx, drawList, index, section, x, y, width)
+
+    local left = x + width - HANDLE + 2
+
+    ImGui.SetCursorScreenPos(ctx, left, y)
+    ImGui.InvisibleButton(ctx, "resize_" .. index, HANDLE, TRACK_HEIGHT)
+
+    local active = ImGui.IsItemActive(ctx)
+    local resizing = window.resizing
+
+    if active or ImGui.IsItemHovered(ctx) then
+        ImGui.SetMouseCursor(ctx, ImGui.MouseCursor_ResizeEW)
+        ImGui.DrawList_AddRectFilled(drawList, left + 2, y + 14, left + 4, y + TRACK_HEIGHT - 14, Theme.colors.white,
+            1)
+        ImGui.SetTooltip(ctx, string.format("%d bars: drag to change", section.bars))
+    end
+
+    if active then
+
+        if not resizing or resizing.index ~= index then
+            resizing = {
+                index = index,
+                bars = section.bars,
+                offset = 0,
+                perBar = width / section.bars
+            }
+            window.resizing = resizing
+        end
+
+        local dx = ImGui.GetMouseDelta(ctx)
+
+        resizing.offset = resizing.offset + dx
+        section.bars = math.max(1, math.min(MAX_BARS, resizing.bars + math.floor(resizing.offset / resizing.perBar +
+            0.5)))
+
+    elseif resizing and resizing.index == index then
+
+        window.resizing = nil
+
+    end
+
+end
+
+local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, width, count)
 
     local source = window:Source(section)
     local c = Theme.colors
     local action = nil
 
     ImGui.SetCursorScreenPos(ctx, x, y)
+    -- The trash and the resize handle drawn over the block take the mouse.
+    ImGui.SetNextItemAllowOverlap(ctx)
 
     if ImGui.InvisibleButton(ctx, "block_" .. index, width, TRACK_HEIGHT) then
         window.selected = index
@@ -253,10 +330,20 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
         detail = detail .. (section.feel == "half_time" and " · 1/2" or " · x2")
     end
 
+    local trash = count > 1
+    local nameWidth = width - 12 - (trash and TRASH + 4 or 0)
+
     ImGui.PushFont(ctx, nil, Theme.sizes.small + 1)
-    ImGui.DrawList_AddText(drawList, x + 7, y + 8, textColor, Fit(ImGui, ctx, section.name, width - 12))
+    ImGui.DrawList_AddText(drawList, x + 7, y + 8, textColor, Fit(ImGui, ctx, section.name, nameWidth))
     ImGui.PopFont(ctx)
     ImGui.DrawList_AddText(drawList, x + 7, y + 30, Theme.Alpha(textColor, 0.8), Fit(ImGui, ctx, detail, width - 12))
+
+    if trash then
+        action = DrawTrash(window, ImGui, ctx, drawList, index, section, x + width - TRASH - 5, y + 5, textColor) or
+            action
+    end
+
+    DrawResizeHandle(window, ImGui, ctx, drawList, index, section, x, y, width)
 
     if hovered then
         ImGui.SetTooltip(ctx, string.format("%s: %d bars (%s)\nClick to edit, drag to move.", section.name,
@@ -344,7 +431,7 @@ local function DrawTrack(window, ImGui, ctx)
     for index, section in ipairs(sections) do
 
         positions[index] = x
-        action = DrawBlock(window, ImGui, ctx, drawList, index, section, x, startY, widths[index]) or action
+        action = DrawBlock(window, ImGui, ctx, drawList, index, section, x, startY, widths[index], #sections) or action
         x = x + widths[index] + GAP
 
     end
@@ -385,6 +472,14 @@ local function Apply(window, action)
             window.selected = target
         end
 
+    elseif kind == "remove" then
+
+        if Session.RemoveSection(options, value) and window.selected > value then
+            window.selected = window.selected - 1
+        end
+
+        window:SelectedSection()
+
     elseif kind == "insert" then
 
         if Session.InsertSection(window.style, options, value, slot) then
@@ -410,7 +505,8 @@ local function DrawSong(window, ImGui, ctx)
     end
 
     ImGui.Text(ctx, length)
-    Widgets.Muted(ImGui, ctx, "Click a block to edit it, drag it to move it. Under the track: the energy, " ..
+    Widgets.Muted(ImGui, ctx, "Click a block to edit it, drag it to move it, drag its right edge to change " ..
+        "its bars. Under the track: the energy, " ..
         "band hits (diamond) and the ending (square). Hatched: played depending on the structure seed.")
 
     Apply(window, action)

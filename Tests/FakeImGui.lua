@@ -11,6 +11,7 @@
 --     fake:Click("new_grooves")           -- "  New###new_grooves": the id after ###
 --     fake:Set("##tempo", 150)            -- next widget with this id returns true, 150
 --     fake:Drag("section/Energy in", -32) -- the knob is held and moved 32 px up
+--     fake:Drag("resize_2", 0, 40)        -- held and moved 40 px right
 --     fake:DoubleClick("Swing")           -- double-click on the item
 --     fake:DragDrop("block_5", "block_2") -- drags an item and drops it on another
 --                                         -- (on its left half; "after": right half)
@@ -37,7 +38,7 @@ local CONSTANTS = {
     "StyleVar_ChildBorderSize", "StyleVar_WindowPadding", "StyleVar_WindowRounding",
     "StyleVar_ChildRounding", "StyleVar_FrameRounding", "StyleVar_PopupRounding", "StyleVar_GrabRounding",
     "StyleVar_TabRounding", "StyleVar_ScrollbarRounding", "StyleVar_FramePadding", "StyleVar_ItemSpacing",
-    "StyleVar_FrameBorderSize"
+    "StyleVar_FrameBorderSize", "MouseCursor_ResizeEW"
 }
 
 -- Width of the content region, in pixels.
@@ -174,6 +175,8 @@ function FakeImGui.New()
     api.SetTooltip = NoOp
     api.SetItemTooltip = NoOp
     api.Indent = NoOp
+    api.SetNextItemAllowOverlap = NoOp
+    api.SetMouseCursor = NoOp
     api.Unindent = NoOp
 
     function api.BeginTabBar()
@@ -344,9 +347,9 @@ function FakeImGui.New()
 
     function api.GetMouseDelta()
         local id = fake.lastItem
-        local dy = fake.drags[id] or 0
+        local drag = fake.drags[id] or {0, 0}
         fake.drags[id] = nil
-        return 0, dy
+        return drag[1], drag[2], nil
     end
 
     function api.Combo(_, label, current, items)
@@ -487,8 +490,9 @@ function FakeImGui.New()
         self.values[id] = value
     end
 
-    function fake:Drag(id, dy)
-        self.drags[id] = dy
+    -- The item is held for one frame while the mouse moves by dx, dy.
+    function fake:Drag(id, dy, dx)
+        self.drags[id] = {dx or 0, dy or 0}
     end
 
     function fake:DoubleClick(id)

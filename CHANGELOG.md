@@ -12,7 +12,9 @@
   « Generate », nombre de sections, de mesures et durée du morceau.
 - Onglet Structure : le morceau en frise de blocs proportionnels à leurs
   mesures, avec la courbe d'énergie dessous. Glisser-déposer pour déplacer
-  une section ou en ajouter une depuis la bibliothèque du style. Le panneau
+  une section ou en ajouter une depuis la bibliothèque du style. Le bord
+  droit d'un bloc se tire pour changer ses mesures, et une corbeille sur
+  chaque bloc supprime la section. Le panneau
   de la section choisie règle la présence, les mesures, la transition, le
   feel, le groove, la basse, l'énergie de début et de fin, les coups
   d'ensemble (grille de pas, cymbale ouverte ou étouffée) et la fin.
