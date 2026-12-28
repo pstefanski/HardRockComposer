@@ -271,7 +271,7 @@ local Layout = { ---------------------------------------------------------------
 
         plugins = {{
             id = "bass_instrument",
-            plugin = {"VST3: EZbass", "AU: EZbass", {
+            plugin = {"VST3: MODO BASS 2", "VST: MODO BASS 2", {
                 plugin = "VST: ReaSynth (Cockos)"
             }}
         }},

@@ -21,6 +21,8 @@
   enregistré par une version précédente est ignoré (option `bass_line`).
 - La basse reste entre `lowest_note` et deux octaves au-dessus ;
   `lowest_note` va jusqu'à 103.
+- La piste Bass MIDI charge MODO BASS 2 (IK Multimedia, VST3 puis VST) à
+  la place d'EZbass, toujours avec ReaSynth en repli.
 - Version `0.14.0-alpha`.
 
 ## Commit #0053 — Song Arrangement
