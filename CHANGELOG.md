@@ -1,5 +1,25 @@
 # Changelog
 
+## Commit #0055 — MIDI-only Update
+
+### Added
+
+- Bouton « Update MIDI only » et mode `update_midi` de `Generator.Run` :
+  réécrit le tempo, la structure, le MIDI, les accords et l'automation d'un
+  projet déjà généré, sans recréer les pistes ni toucher aux plugins, au
+  routage et aux prises audio.
+- Marquage de tout ce que le script crée (`Core/Marks.lua`) : pistes et
+  items (`P_EXT:HRC_ID`), marqueurs et régions (état du projet).
+- Module `Core/Update.lua` : pistes retrouvées par leur marque (par leur
+  nom, avec un avertissement, dans un projet généré avant ce sprint), arrêt
+  avant toute modification s'il manque une piste MIDI ou de guide.
+
+### Changed
+
+- `Builder.Build` et `Generator.Run` prennent un mode (`generate` par
+  défaut) ; `Project.ApplyTempo` sépare la carte de tempo du reset.
+- Version `0.15.0-alpha`.
+
 ## Commit #0054 — Livelier Bass
 
 ### Added

@@ -49,6 +49,11 @@ Project → Tracks → Routing → Properties → Plugins → Song → Markers �
 
 The stages share a `context`: `context.registry` holds tracks, plugins, grooves and fills, and `context.song` holds the laid-out sections.
 
+`Builder.Build(style, "update_midi")` ("Update MIDI only") skips Project, Tracks, Routing, Properties and Plugins. Instead, `Update.Locate` finds the existing tracks before any change, then the Tempo and `Update.Clear` stages run, followed by the usual song stages.
+
+- The update relies on marks (`Core/Marks.lua`): `P_EXT:HRC_ID` on tracks and items, and marker indexes saved in the project ExtState. Anything new that the generator writes into a project must be marked, or an update will duplicate it.
+- A project generated before the marks existed is found by its track names.
+
 **Drum plan.** This is the central musical structure. `Arrangement.DrumPlan(section, next, registry, qnPerBar, options)` returns segments `{bar, pattern, fromQN, toQN, transition}`. Several pieces feed it:
 
 - grooves (`DrumGroove`);

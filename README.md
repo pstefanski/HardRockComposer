@@ -52,6 +52,9 @@ Instead of starting from a static template, HardRock Composer generates a comple
   drum seeds,
   sections editor, plugin status, generation into a new project tab;
   choices remembered per style
+* Update of the MIDI only: everything the script creates is marked, so a
+  generated project can get a new song without losing its tracks, plugins
+  and recordings
 
 ### Planned
 
@@ -89,6 +92,9 @@ generation.
      style, tempo, key, structure seed, count-in, bass and swing, edit the
      sections (bars, energy, order, optional sections), check the plugins,
      then click **Generate**. Choices are remembered per style;
+   - **Update MIDI only** rewrites the tempo, the structure, the MIDI, the
+     chords and the automation of a project generated before, and keeps
+     its tracks, plugins, routing and recordings;
    - without ReaImGui, the project is generated directly with the last
      choices made in the window (or the style defaults).
 
