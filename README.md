@@ -39,7 +39,9 @@ Instead of starting from a static template, HardRock Composer generates a comple
 * Five styles (Hard, Classic, Blues, Heavy, Punk Rock) with swing,
   12/8 support and seeded song structure variants
 * Chord progressions per section: chord guide track and generated bass
-  line (kick-locked, driving eighths or boogie)
+  line (kick-locked, eighths, boogie, octaves or drive, chosen per
+  section), with passing notes before chord changes and runs played with
+  the drum fills
 * Song arrangement: energy ramps (velocities and automation rise across a
   section), pre-chorus lifts, half-time and double-time sections, band
   hits played by drums and bass together, and real endings (ringing,

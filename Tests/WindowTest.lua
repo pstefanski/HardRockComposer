@@ -46,7 +46,7 @@ end
 -- Names as REAPER lists them on the user's Mac.
 local MAC = {
     "VST3i: EZdrummer 3 (Toontrack) (32 out)",
-    "VST3i: EZbass (Toontrack) (2->8ch)",
+    "VST3i: MODO BASS 2 (IK Multimedia)",
     "VST3: TONEX (IK Multimedia)",
     "VST: ReaEQ (Cockos)",
     "VST: ReaComp (Cockos)",
@@ -59,7 +59,7 @@ local MAC = {
 
 Test.Case("Scanner: matches names like REAPER", function()
     Test.True(PluginScanner.Matches("EZdrummer 3", MAC[1]))
-    Test.True(PluginScanner.Matches("VST3: EZbass", MAC[2]), "VST3 also matches VST3i")
+    Test.True(PluginScanner.Matches("VST3: MODO BASS 2", MAC[2]), "VST3 also matches VST3i")
     Test.True(PluginScanner.Matches("VST: ReaSynth (Cockos)", MAC[8]), "VST also matches VSTi")
     Test.True(PluginScanner.Matches("tonex", MAC[3]), "case-insensitive")
     Test.True(not PluginScanner.Matches("AU: UADx 1176 Rev A Compressor", MAC[9]), "format must match")

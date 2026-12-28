@@ -12,14 +12,19 @@ local SongSettings = {
     -- Picks the optional section (half-time breakdown).
     structure_seed = 1,
 
-    -- Generated bass line: driving root eighth notes.
+    -- Generated bass line: root eighth notes, driving with the gallop kicks
+    -- in the verses (see the sections). Passing notes, runs with the fills.
     bass = {
 
         mode = "eighths",
 
         velocity = 100,
 
-        legato = 0.9
+        legato = 0.9,
+
+        approach = { chance = 0.25, kinds = { "chromatic", "fifth" } },
+
+        fills = 0.6
 
     },
 

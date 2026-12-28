@@ -73,7 +73,9 @@ function Song.Apply(structure, context, settings)
 
                 hits = section.hits,
 
-                ending = section.ending
+                ending = section.ending,
+
+                bass = section.bass
 
             }
 

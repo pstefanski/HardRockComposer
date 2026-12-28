@@ -35,7 +35,10 @@ local STATUS_LABELS = {
     missing = "Missing"
 }
 
-local BASS_MODES = {{
+local BASS_LINES = {{
+    id = "style",
+    label = "Style (per section)"
+}, {
     id = "kick",
     label = "On the kick"
 }, {
@@ -44,6 +47,12 @@ local BASS_MODES = {{
 }, {
     id = "boogie",
     label = "Boogie"
+}, {
+    id = "octaves",
+    label = "Octaves"
+}, {
+    id = "drive",
+    label = "Drive"
 }}
 
 local PLAY_LABELS = {
@@ -216,23 +225,23 @@ function Window:DrawSong(ImGui, ctx)
         options.count_in = value
     end
 
-    if options.bass_mode then
+    if options.bass_line then
 
         local labels = {}
 
-        for _, mode in ipairs(BASS_MODES) do
-            table.insert(labels, mode.label)
+        for _, line in ipairs(BASS_LINES) do
+            table.insert(labels, line.label)
         end
 
-        local bassIndex = IndexOf(BASS_MODES, function(mode)
-            return mode.id == options.bass_mode
+        local bassIndex = IndexOf(BASS_LINES, function(line)
+            return line.id == options.bass_line
         end)
 
         ImGui.SetNextItemWidth(ctx, 160)
         changed, value = ImGui.Combo(ctx, "Bass", bassIndex - 1, ComboItems(labels))
 
         if changed then
-            options.bass_mode = BASS_MODES[value + 1].id
+            options.bass_line = BASS_LINES[value + 1].id
         end
 
     end

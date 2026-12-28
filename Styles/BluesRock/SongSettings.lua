@@ -16,14 +16,19 @@ local SongSettings = {
     -- Picks the optional section (stop-time breakdown).
     structure_seed = 1,
 
-    -- Generated bass line: shuffle root, fifth, sixth, fifth.
+    -- Generated bass line: shuffle root, fifth, sixth, fifth. Chromatic
+    -- passing notes, runs with the drum fills.
     bass = {
 
         mode = "boogie",
 
         velocity = 100,
 
-        legato = 0.9
+        legato = 0.9,
+
+        approach = { chance = 0.4, kinds = { "chromatic" } },
+
+        fills = 0.5
 
     },
 

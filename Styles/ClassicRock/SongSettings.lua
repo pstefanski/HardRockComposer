@@ -21,14 +21,19 @@ local SongSettings = {
     -- Picks the optional sections (bridge, extra final chorus).
     structure_seed = 1,
 
-    -- Generated bass line: root on every kick drum hit.
+    -- Generated bass line: root on every kick drum hit, eighth notes in the
+    -- choruses (see the sections). Passing notes, runs with the drum fills.
     bass = {
 
         mode = "kick",
 
         velocity = 100,
 
-        legato = 0.9
+        legato = 0.9,
+
+        approach = { chance = 0.4 },
+
+        fills = 0.6
 
     },
 

@@ -12,14 +12,19 @@ local SongSettings = {
     -- Picks the optional sections (bridge, extra final chorus).
     structure_seed = 1,
 
-    -- Generated bass line: driving root eighth notes.
+    -- Generated bass line: root eighth notes, octaves in the choruses (see
+    -- the sections). A few chromatic passing notes, runs with the fills.
     bass = {
 
         mode = "eighths",
 
         velocity = 100,
 
-        legato = 0.9
+        legato = 0.9,
+
+        approach = { chance = 0.25, kinds = { "chromatic" } },
+
+        fills = 0.5
 
     },
 

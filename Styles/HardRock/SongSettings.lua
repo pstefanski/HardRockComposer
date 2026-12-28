@@ -9,14 +9,20 @@ local SongSettings = {
 
     beat_unit = 4,
 
-    -- Generated bass line: driving root eighth notes.
+    -- Generated bass line: root eighth notes, driving with the kick in the
+    -- verses and the solo, octaves in the pre-choruses (see the sections).
+    -- Passing notes before the chord changes, runs with the drum fills.
     bass = {
 
         mode = "eighths",
 
         velocity = 100,
 
-        legato = 0.9
+        legato = 0.9,
+
+        approach = { chance = 0.35, kinds = { "chromatic", "fifth" } },
+
+        fills = 0.7
 
     },
 

@@ -4,6 +4,7 @@ local SongStructure = {{
     chords = {"E5", "E5", "G5", "A5"},
     bars = 8,
     color = "intro",
+    bass = { mode = "kick" },
     energy = 0.3,
     patterns = {
         drums = {
@@ -16,6 +17,7 @@ local SongStructure = {{
     chords = {"E5", "E5", "D5", "A5"},
     bars = 16,
     color = "verse",
+    bass = { mode = "drive" },
     energy = 0.6,
     patterns = {
         drums = {
@@ -29,6 +31,7 @@ local SongStructure = {{
     chords = {"C5", "D5", "C5", "D5"},
     bars = 4,
     color = "pre_chorus",
+    bass = { mode = "octaves" },
     energy = {
         from = 0.65,
         to = 0.9
@@ -57,6 +60,7 @@ local SongStructure = {{
     chords = {"E5", "E5", "D5", "A5"},
     bars = 16,
     color = "verse",
+    bass = { mode = "drive" },
     energy = 0.6,
     patterns = {
         drums = {
@@ -69,6 +73,7 @@ local SongStructure = {{
     chords = {"C5", "D5", "C5", "D5"},
     bars = 4,
     color = "pre_chorus",
+    bass = { mode = "octaves" },
     energy = {
         from = 0.65,
         to = 0.9
@@ -98,6 +103,7 @@ local SongStructure = {{
     chords = {"C5", "C5", "D5", "D5"},
     bars = 8,
     color = "bridge",
+    bass = { mode = "kick" },
     energy = 0.7,
     chance = 0.5,
     feel = "half_time",
@@ -117,6 +123,7 @@ local SongStructure = {{
     chords = {"E5", "G5", "A5", "E5"},
     bars = 16,
     color = "solo",
+    bass = { mode = "drive" },
     energy = {
         from = 0.8,
         to = 1.0

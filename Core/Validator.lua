@@ -29,8 +29,18 @@ local CHORD_TRACK = "chords"
 local BASS_MODES = {
     kick = true,
     eighths = true,
-    boogie = true
+    boogie = true,
+    octaves = true,
+    drive = true
 }
+
+local APPROACHES = {
+    chromatic = true,
+    fifth = true,
+    scale = true
+}
+
+local BASS_MODE_NAMES = "kick, eighths, boogie, octaves or drive"
 
 local BEAT_UNITS = {
     [2] = true,
@@ -165,7 +175,7 @@ local function ValidateSettings(report, settings)
         else
 
             if bass.mode ~= nil and not BASS_MODES[bass.mode] then
-                report:Add(where, "bass.mode must be kick, eighths or boogie")
+                report:Add(where, "bass.mode must be " .. BASS_MODE_NAMES)
             end
 
             if bass.velocity ~= nil and (not IsInteger(bass.velocity) or bass.velocity < 1 or bass.velocity > 127) then
@@ -176,10 +186,47 @@ local function ValidateSettings(report, settings)
                 report:Add(where, "bass.legato must be between 0 and 1")
             end
 
-            -- Leaves room for the boogie sixth (+9) above the register.
+            local approach = bass.approach
+
+            if approach ~= nil then
+
+                if type(approach) ~= "table" then
+
+                    report:Add(where, "bass.approach must be a table")
+
+                else
+
+                    if type(approach.chance) ~= "number" or approach.chance < 0 or approach.chance > 1 then
+                        report:Add(where, "bass.approach.chance must be between 0 and 1")
+                    end
+
+                    if approach.kinds ~= nil then
+
+                        if type(approach.kinds) ~= "table" or #approach.kinds == 0 then
+                            report:Add(where, "bass.approach.kinds must be a non-empty list")
+                        else
+                            for _, kind in ipairs(approach.kinds) do
+                                if not APPROACHES[kind] then
+                                    report:Add(where, "unknown bass approach '" .. tostring(kind) ..
+                                        "' (chromatic, fifth or scale)")
+                                end
+                            end
+                        end
+
+                    end
+
+                end
+
+            end
+
+            if bass.fills ~= nil and (type(bass.fills) ~= "number" or bass.fills < 0 or bass.fills > 1) then
+                report:Add(where, "bass.fills must be between 0 and 1")
+            end
+
+            -- The bass plays from lowest_note to two octaves above it.
             if bass.lowest_note ~= nil and
-                (not IsInteger(bass.lowest_note) or bass.lowest_note < 0 or bass.lowest_note > 107) then
-                report:Add(where, "bass.lowest_note must be a MIDI note between 0 and 107")
+                (not IsInteger(bass.lowest_note) or bass.lowest_note < 0 or bass.lowest_note > 103) then
+                report:Add(where, "bass.lowest_note must be a MIDI note between 0 and 103 (two octaves below 127)")
             end
 
         end
@@ -1145,6 +1192,16 @@ local function ValidateStructure(report, structure, patterns, grooves, generated
 
         if ValidateChords(report, where, section) then
             usesChords = true
+        end
+
+        if section.bass ~= nil then
+
+            if type(section.bass) ~= "table" then
+                report:Add(where, "bass must be a table, such as { mode = \"octaves\" }")
+            elseif section.bass.mode ~= nil and not BASS_MODES[section.bass.mode] then
+                report:Add(where, "bass.mode must be " .. BASS_MODE_NAMES)
+            end
+
         end
 
         local drums = section.patterns and section.patterns.drums

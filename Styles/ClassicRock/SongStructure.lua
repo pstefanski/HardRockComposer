@@ -28,6 +28,7 @@ local SongStructure = {{
     chords = {"D", "A", "E", "A"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "eighths" },
     energy = 0.9,
     patterns = {
         drums = {
@@ -52,6 +53,7 @@ local SongStructure = {{
     chords = {"D", "A", "E", "A"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "eighths" },
     energy = 0.9,
     patterns = {
         drums = {
@@ -92,6 +94,7 @@ local SongStructure = {{
     chords = {"D", "A", "E", "A"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "eighths" },
     energy = 1.0,
     transition = "pickup",
     patterns = {
@@ -105,6 +108,7 @@ local SongStructure = {{
     chords = {"D", "A", "E", "A"},
     bars = 8,
     color = "chorus",
+    bass = { mode = "eighths" },
     energy = 1.0,
     chance = 0.5,
     patterns = {
