@@ -122,13 +122,32 @@ function Window:Save()
 end
 
 -- mode: "generate" (default) or "update_midi" (see Generator.Run).
+-- Starts the generation: one stage runs per frame (see Window:Advance).
 function Window:Generate(mode)
 
     self:Save()
 
-    local ok, result = Generator.Run(self.style, self.options, mode)
+    self.result = nil
+    self.job = Generator.Start(self.style, self.options, mode)
+    self.job:Step()
 
-    if ok and mode == "update_midi" then
+end
+
+-- Runs the next stage of the generation, and records its result once
+-- the last stage is done.
+function Window:Advance()
+
+    local job = self.job
+
+    if not job or job:Step() then
+        return
+    end
+
+    self.job = nil
+
+    local ok, result = job.ok, job.result
+
+    if ok and job.mode == "update_midi" then
 
         self.result = {
             ok = true,
@@ -149,11 +168,32 @@ function Window:Generate(mode)
 
         self.result = {
             ok = false,
-            update = mode == "update_midi",
+            update = job.mode == "update_midi",
             message = result
         }
 
     end
+
+    -- The window closes after a success; it stays open to show an error
+    -- or the warnings of an update.
+    self.finished = ok and not (result.update and #result.update.warnings > 0)
+
+end
+
+function Window:IsRunning()
+
+    return self.job ~= nil
+
+end
+
+function Window:DrawProgress(ImGui, ctx)
+
+    local job = self.job
+
+    ImGui.Spacing(ctx)
+    ImGui.Text(ctx, job.mode == "update_midi" and "Updating the MIDI..." or "Generating the project...")
+    ImGui.ProgressBar(ctx, (job.index - 1) / job.count, -1, 0,
+        string.format("Step %d of %d - %s...", job.index, job.count, job.label))
 
 end
 
@@ -577,14 +617,30 @@ function Window:DrawResult(ImGui, ctx)
 
 end
 
--- Draws one frame. Returns false once the window is closed.
+-- Draws one frame. Returns false once the window is closed, or after a
+-- successful generation.
 function Window:Frame(ImGui, ctx)
+
+    self:Advance()
+
+    if self.finished then
+        self:Save()
+        return false
+    end
 
     ImGui.SetNextWindowSize(ctx, 640, 620, ImGui.Cond_FirstUseEver)
 
-    local visible, open = ImGui.Begin(ctx, "HardRock Composer", true)
+    -- No close button while a generation runs: it must reach its last stage.
+    local running = self:IsRunning()
+    local visible, open = ImGui.Begin(ctx, "HardRock Composer", not running and true or nil)
+
+    if running then
+        open = true
+    end
 
     if visible then
+
+        ImGui.BeginDisabled(ctx, running)
 
         local names = {}
 
@@ -622,28 +678,38 @@ function Window:Frame(ImGui, ctx)
                 "of the current project.\nKeeps the tracks, the plugins, the routing and the recordings.")
         end
 
-        if ImGui.BeginTabBar(ctx, "tabs") then
+        ImGui.EndDisabled(ctx)
 
-            if ImGui.BeginTabItem(ctx, "Song") then
-                self:DrawSong(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
+        if self:IsRunning() then
+
+            self:DrawProgress(ImGui, ctx)
+
+        else
+
+            if ImGui.BeginTabBar(ctx, "tabs") then
+
+                if ImGui.BeginTabItem(ctx, "Song") then
+                    self:DrawSong(ImGui, ctx)
+                    ImGui.EndTabItem(ctx)
+                end
+
+                if ImGui.BeginTabItem(ctx, "Sections") then
+                    self:DrawSections(ImGui, ctx)
+                    ImGui.EndTabItem(ctx)
+                end
+
+                if ImGui.BeginTabItem(ctx, "Plugins") then
+                    self:DrawPlugins(ImGui, ctx)
+                    ImGui.EndTabItem(ctx)
+                end
+
+                ImGui.EndTabBar(ctx)
+
             end
 
-            if ImGui.BeginTabItem(ctx, "Sections") then
-                self:DrawSections(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
-            end
-
-            if ImGui.BeginTabItem(ctx, "Plugins") then
-                self:DrawPlugins(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
-            end
-
-            ImGui.EndTabBar(ctx)
+            self:DrawResult(ImGui, ctx)
 
         end
-
-        self:DrawResult(ImGui, ctx)
 
         ImGui.End(ctx)
 

@@ -30,6 +30,23 @@ local function Open(prepare)
     return window, fake, Frame, state
 end
 
+-- Draws frames until the generation started by a click is done. Returns
+-- what the last frame returned (false: the window closed) and the number
+-- of frames drawn.
+local function Finish(window, Frame)
+    local open = Frame()
+    local frames = 1
+    while window:IsRunning() and open do
+        open = Frame()
+        frames = frames + 1
+        assert(frames < 100, "the generation never ends")
+    end
+    if open and window.finished then
+        open = Frame()
+    end
+    return open, frames
+end
+
 local function TextItems(state, trackName)
     for _, track in ipairs(state.tracks) do
         if track.name == trackName then
@@ -124,17 +141,24 @@ Test.Case("Window: opens on the last style used", function()
     Test.Equal(stale.style.id, "HardRock", "unknown style: Config.Style")
 end)
 
-Test.Case("Window: Generate builds the project and saves the choices", function()
+Test.Case("Window: Generate builds the project, saves the choices and closes", function()
     local window, fake, Frame, state = Open()
     fake:Set("Tempo (BPM, quarter note)", 150)
     Frame()
     fake:Click("Generate")
-    Frame()
-    Frame()
+    Test.True(Frame(), "the generation starts")
+    Test.True(window:IsRunning())
+    Test.Equal(#state.tracks, 0, "one stage per frame: nothing built yet")
+    Test.True(Frame())
+    Test.True(fake:HasText("Step 2 of 14 - Project settings..."))
+    Test.True(not fake.closable, "no close button while it runs")
+    local open, frames = Finish(window, Frame)
+    Test.Equal(open, false, "the window closes after a success")
+    Test.Equal(frames, 13)
     Test.True(window.result.ok, window.result.message)
+    Test.Equal(window.result.summary.loaded, 26)
     Test.Equal(state.bpm, 150)
-    Test.True(fake:HasText("Generated 10 sections."))
-    Test.True(fake:HasText("Plugins: 26 loaded, 0 substituted, 0 missing"))
+    Test.Equal(state.undo.blocks, 1, "one undo point")
     Test.True(state.extState["HardRockComposer/session.HardRock"]:find("tempo=150", 1, true) ~= nil)
 end)
 
@@ -147,7 +171,7 @@ Test.Case("Window: key, sections and target reach the generated project", functi
     Frame()
     Test.Equal(window.options.sections[1].source, "verse_1")
     fake:Click("Generate")
-    Frame()
+    Finish(window, Frame)
     Test.Equal(state.newTabs, 1)
     Test.Equal(TextItems(state, "Chords")[1].info.P_NOTES, "G5", "verse in G")
     Test.Equal(state.markers[1].name, "Verse 1")
@@ -164,7 +188,7 @@ Test.Case("Window: the drum seed reaches the build and is saved", function()
     fake:Set("Drum seed", 77)
     Frame()
     fake:Click("Generate")
-    Frame()
+    Finish(window, Frame)
     Test.True(window.result.ok, window.result.message)
     Test.True(state.extState["HardRockComposer/session.HardRock"]:find("drum_seed=77", 1, true) ~= nil)
 end)
@@ -189,17 +213,17 @@ Test.Case("Window: the transition of a section is chosen in the Sections tab", f
     Frame()
     Test.Equal(window.options.sections[2].transition, "build")
     fake:Click("Generate")
-    Frame()
+    Finish(window, Frame)
     Test.True(window.result.ok, window.result.message)
 end)
 
-Test.Case("Window: a failed generation is shown", function()
+Test.Case("Window: a failed generation is shown and the window stays open", function()
     local window, fake, Frame = Open()
     for _, section in ipairs(window.options.sections) do
         section.play = "never"
     end
     fake:Click("Generate")
-    Frame()
+    Test.Equal(Finish(window, Frame), true, "still open")
     Frame()
     Test.True(not window.result.ok)
     Test.True(fake:HasText("Generation failed:"))
@@ -263,17 +287,17 @@ Test.Case("Main: with ReaImGui, opens the window and generates on click", functi
     local fake = LAST_FAKE_IMGUI
     fake:Click("Generate")
     MockReaper.RunDeferred(1)
+    Test.Equal(#state.tracks, 0, "the first frame only starts the generation")
+    MockReaper.RunDeferred(30)
     Test.True(#state.tracks > 0)
-    fake:Close()
-    MockReaper.RunDeferred(2)
-    Test.Equal(#state.deferred, 0, "the loop stops when the window is closed")
+    Test.Equal(#state.deferred, 0, "the loop stops when the generation is done")
 end)
 
 Test.Case("Window: Update MIDI only rewrites the song of the current project", function()
     local window, fake, Frame, state = Open()
     fake:Click("Generate")
-    Frame()
-    Frame()
+    Finish(window, Frame)
+    window.finished = false -- reopened
     local tracks = #state.tracks
     local MockReaper = require("MockReaper")
     MockReaper.AddAudioItem(state.tracks[#state.tracks])
@@ -281,21 +305,40 @@ Test.Case("Window: Update MIDI only rewrites the song of the current project", f
     fake:Set("Tempo (BPM, quarter note)", 160)
     Frame()
     fake:Click("Update MIDI only")
-    Frame()
-    Frame()
+    Test.Equal(Finish(window, Frame), false, "no warning: closed")
     Test.True(window.result.ok, window.result.message)
     Test.Equal(state.bpm, 160)
     Test.Equal(#state.tracks, tracks, "no track created")
     Test.Equal(#state.tracks[#state.tracks].audioItems, 1, "the recording is kept")
-    Test.True(fake:HasText("Updated 10 sections (MIDI only)."))
 end)
 
 Test.Case("Window: Update MIDI only explains why it cannot run", function()
     local window, fake, Frame = Open()
     fake:Click("Update MIDI only")
-    Frame()
+    Test.Equal(Finish(window, Frame), true)
     Frame()
     Test.Equal(window.result.ok, false)
     Test.True(fake:HasText("Update failed:"))
     Test.True(fake:HasText("generate the project first"))
+end)
+
+Test.Case("Window: an update with warnings stays open to show them", function()
+    local window, fake, Frame, state = Open()
+    fake:Click("Generate")
+    Finish(window, Frame)
+    window.finished = false -- reopened
+
+    -- A project generated before the marks: found by its track names.
+    state.projExt = {}
+    for _, track in ipairs(state.tracks) do
+        track.ext = nil
+    end
+
+    fake:Click("Update MIDI only")
+    Test.Equal(Finish(window, Frame), true, "still open")
+    Frame()
+    Test.True(window.result.ok, window.result.message)
+    Test.True(#window.result.warnings > 0)
+    Test.True(fake:HasText("Updated 10 sections (MIDI only)."))
+    Test.True(fake:HasText("generated by an earlier version"))
 end)

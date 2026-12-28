@@ -21,6 +21,7 @@ function FakeImGui.New()
         clicks = {},
         values = {},
         ids = {},
+        disabled = {},
         closing = false
     }
 
@@ -51,7 +52,19 @@ function FakeImGui.New()
         return false, current
     end
 
+    local function Disabled()
+        for _, disabled in ipairs(fake.disabled) do
+            if disabled then
+                return true
+            end
+        end
+        return false
+    end
+
     local function Clicked(label)
+        if Disabled() then
+            return false
+        end
         local id = Id(label)
         if fake.clicks[id] then
             fake.clicks[id] = nil
@@ -70,8 +83,9 @@ function FakeImGui.New()
 
     function api.SetNextWindowSize() end
 
-    function api.Begin()
+    function api.Begin(_, _, open)
         fake.texts = {}
+        fake.closable = open ~= nil
         if fake.closing then
             fake.closing = false
             return true, false
@@ -92,6 +106,21 @@ function FakeImGui.New()
     function api.TableNextRow() end
     function api.TableNextColumn() end
     function api.SetTooltip() end
+
+    function api.BeginDisabled(_, disabled)
+        table.insert(fake.disabled, disabled ~= false)
+    end
+
+    function api.EndDisabled()
+        assert(#fake.disabled > 0, "EndDisabled without BeginDisabled")
+        table.remove(fake.disabled)
+    end
+
+    function api.ProgressBar(_, fraction, _, _, overlay)
+        assert(type(fraction) == "number" and fraction >= 0 and fraction <= 1, "ProgressBar expects 0..1")
+        fake.progress = fraction
+        Text(nil, overlay or "")
+    end
 
     function api.BeginTabBar()
         return true

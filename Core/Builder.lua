@@ -28,6 +28,7 @@ local Builder = {}
 -- "update_midi" (see Update). The others run in both modes.
 local stages = {{
     name = "Locate",
+    label = "Finding the tracks",
     only = "update_midi",
 
     apply = function(style, context)
@@ -37,6 +38,7 @@ local stages = {{
     end
 }, {
     name = "Tempo",
+    label = "Tempo and time signature",
     only = "update_midi",
 
     apply = function(style, context)
@@ -46,6 +48,7 @@ local stages = {{
     end
 }, {
     name = "Clear",
+    label = "Clearing the previous song",
     only = "update_midi",
 
     apply = function(style, context)
@@ -55,6 +58,7 @@ local stages = {{
     end
 }, {
     name = "Project",
+    label = "Project settings",
     only = "generate",
 
     apply = function(style, context)
@@ -64,6 +68,7 @@ local stages = {{
     end
 }, {
     name = "Tracks",
+    label = "Tracks",
     only = "generate",
 
     apply = function(style, context)
@@ -73,6 +78,7 @@ local stages = {{
     end
 }, {
     name = "Routing",
+    label = "Routing",
     only = "generate",
 
     apply = function(style, context)
@@ -82,6 +88,7 @@ local stages = {{
     end
 }, {
     name = "Properties",
+    label = "Track properties",
     only = "generate",
 
     apply = function(style, context)
@@ -91,6 +98,7 @@ local stages = {{
     end
 }, {
     name = "Plugins",
+    label = "Plugins and presets",
     only = "generate",
 
     apply = function(style, context)
@@ -100,6 +108,7 @@ local stages = {{
     end
 }, {
     name = "Song",
+    label = "Song structure",
 
     apply = function(style, context)
 
@@ -108,6 +117,7 @@ local stages = {{
     end
 }, {
     name = "Markers",
+    label = "Markers",
 
     apply = function(style, context)
 
@@ -116,6 +126,7 @@ local stages = {{
     end
 }, {
     name = "Regions",
+    label = "Regions",
 
     apply = function(style, context)
 
@@ -124,6 +135,7 @@ local stages = {{
     end
 }, {
     name = "Patterns",
+    label = "Drum patterns and fills",
 
     apply = function(style, context)
 
@@ -134,6 +146,7 @@ local stages = {{
     end
 }, {
     name = "Arrangement",
+    label = "Drums",
 
     apply = function(style, context)
 
@@ -142,6 +155,7 @@ local stages = {{
     end
 }, {
     name = "Bass",
+    label = "Bass line",
 
     apply = function(style, context)
 
@@ -150,6 +164,7 @@ local stages = {{
     end
 }, {
     name = "ChordGuide",
+    label = "Chord guide",
 
     apply = function(style, context)
 
@@ -158,6 +173,7 @@ local stages = {{
     end
 }, {
     name = "Automation",
+    label = "Automation",
 
     apply = function(style, context)
 
@@ -175,15 +191,59 @@ Builder.MODES = {
     update_midi = true
 }
 
+-- The stages run in `mode`, as { name, label } (the label is shown in the
+-- window while the stage runs). The first one checks the style.
+function Builder.Stages(mode)
+
+    mode = mode or "generate"
+
+    local list = {{
+        name = "Check",
+        label = "Checking the style"
+    }}
+
+    for _, stage in ipairs(stages) do
+
+        if stage.only == nil or stage.only == mode then
+
+            table.insert(list, {
+                name = stage.name,
+                label = stage.label
+            })
+
+        end
+
+    end
+
+    return list
+
+end
+
 -- style: see StyleLoader.Load
 -- mode: "generate" (default) or "update_midi"
-function Builder.Build(style, mode)
+-- onStage: optional, called before each stage with (index, count, label)
+function Builder.Build(style, mode, onStage)
 
     mode = mode or "generate"
 
     if not Builder.MODES[mode] then
         error("Unknown build mode: " .. tostring(mode))
     end
+
+    local count = #Builder.Stages(mode)
+    local index = 0
+
+    local function Announce(label)
+
+        index = index + 1
+
+        if onStage then
+            onStage(index, count, label)
+        end
+
+    end
+
+    Announce("Checking the style")
 
     Validator.Assert({
 
@@ -221,6 +281,7 @@ function Builder.Build(style, mode)
     for _, stage in ipairs(stages) do
 
         if stage.only == nil or stage.only == mode then
+            Announce(stage.label)
             stage.apply(style, context)
         end
 
