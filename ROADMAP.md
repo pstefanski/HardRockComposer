@@ -134,12 +134,13 @@ Objectif : une fenêtre lisible et intuitive, qui expose les possibilités ajout
 - ⬜ **Maquette d'abord** : inventaire des écrans actuels, maquette validée par l'utilisateur avant d'écrire le code.
 - ⬜ **Barre principale toujours visible** : style, « Generate », « Update MIDI only », résumé du morceau (durée, nombre de sections).
 - ⬜ **Onglets regroupés par tâche** : Morceau (tempo, tonalité, seeds), Structure, Batterie et basse (grooves, swing, mode de basse), Plugins.
-- ⬜ **Structure en frise** : sections en blocs colorés proportionnels à leur nombre de mesures, courbe d'énergie superposée, repères des breaks et de la fin. Un clic sur un bloc ouvre son panneau.
+- ⬜ **Thème « studio »** dans l'esprit des instruments virtuels (EZdrummer 3) : fond graphite, panneaux arrondis, un accent ambré, potentiomètres dessinés pour les réglages continus, grille de pas pour les coups d'ensemble.
+- ⬜ **Structure en frise** : sections en blocs colorés proportionnels à leur nombre de mesures, courbe d'énergie, repères des breaks et de la fin. Un clic sur un bloc ouvre son panneau ; **glisser-déposer** pour réordonner les sections et pour en ajouter depuis la bibliothèque du style.
 - ⬜ **Panneau de section** : tous les réglages, dont ceux qui ne sont aujourd'hui accessibles que dans les fichiers de style : rampe d'énergie (début et fin), transition, feel, groove, fin du morceau, coups d'ensemble.
 - ⬜ **Libellés clairs** : textes explicites à la place de « Up », « Dn », « + », « x », infobulles sur chaque réglage, unités affichées (mesures, durée).
 - ⬜ **Retours dans la fenêtre** : erreurs de validation et résultat de la génération affichés dans la fenêtre, et non plus seulement dans la console.
 - ⬜ **Barre de progression** pendant la génération et la mise à jour : la construction avance d'une étape par image de la fenêtre (coroutine), avec le nom de l'étape en cours (pistes, plugins, batterie, basse…). À vérifier dans REAPER : un seul point d'annulation pour toute la génération, et une fenêtre qui reste réactive.
-- ⬜ **Fermeture à la fin** : la fenêtre se ferme quand la génération ou la mise à jour réussit (le résumé reste dans la console de REAPER) ; elle reste ouverte et affiche l'erreur en cas d'échec.
+- ⬜ **Fermeture à la fin** : la fenêtre se ferme quand la génération ou la mise à jour réussit (le résumé reste dans la console de REAPER) ; elle reste ouverte pour afficher l'erreur en cas d'échec, ou les avertissements d'une mise à jour.
 - ⬜ **Tests** FakeImGui mis à jour pour la nouvelle disposition.
 - ⬜ **Écoute et prise en main dans REAPER** par l'utilisateur.
 
