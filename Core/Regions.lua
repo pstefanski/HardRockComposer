@@ -1,5 +1,6 @@
 local Reaper = require("Reaper")
 local Timing = require("Timing")
+local Marks = require("Marks")
 local ColorsPalette = require("ColorsPalette")
 
 local Regions = {}
@@ -30,9 +31,15 @@ function Regions.Apply(context, settings)
 
         end
 
-        Reaper.AddRegion(section.name, startTime, endTime, color)
+        table.insert(context.markers, {
+            index = Reaper.AddRegion(section.name, startTime, endTime, color),
+            isRegion = true
+        })
 
     end
+
+    -- Saved with the project, so that an update replaces only these.
+    Marks.SaveMarkers(context.markers)
 
 end
 

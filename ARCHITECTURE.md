@@ -608,7 +608,7 @@ UI/App.lua      boucle ReaImGui (defer), API ReaImGui 0.10
 UI/Window.lua   dessin uniquement : reçoit ImGui en paramètre
       │
       ├── Session        choix de l'utilisateur, appliqués à une copie du style
-      ├── Generator      génération (aussi utilisée sans fenêtre)
+      ├── Generator      génération et mise à jour du MIDI seul (aussi utilisée sans fenêtre)
       └── PluginScanner  état estimé des plugins installés
 ```
 
@@ -720,6 +720,51 @@ intact.
 
 L'étape `Project` s'exécute en premier, car toute conversion
 mesure → temps dépend de la carte de tempo.
+
+## Mise à jour du MIDI seul
+
+`Builder.Build(style, "update_midi")` (bouton « Update MIDI only ») réécrit
+le morceau d'un projet déjà généré sans recréer ses pistes :
+
+```
+Validation des données
+
+↓
+
+Locate (pistes retrouvées par leur marque, aucune modification)
+
+↓
+
+Tempo → Clear (items marqués, marqueurs et régions enregistrés,
+               enveloppes de volume pilotées par l'énergie)
+
+↓
+
+Song → Markers → Regions → Patterns → Arrangement → Bass → ChordGuide → Automation
+```
+
+Les étapes Project, Tracks, Routing, Properties et Plugins ne s'exécutent
+pas : les pistes, leurs réglages, les plugins, le routage et les prises
+audio restent intacts. Aucun onglet de projet n'est ouvert.
+
+Tout ce que le script crée est marqué (`Core/Marks.lua`) :
+
+| Objet | Marque |
+|-------|--------|
+| Piste | `P_EXT:HRC_ID` = id de la piste dans le layout |
+| Dossier | `P_EXT:HRC_ID` = `group:<id>` |
+| Item MIDI ou texte | `P_EXT:HRC_ID` = `generated` |
+| Marqueurs et régions | leurs index, dans l'état du projet (`HardRockComposer` / `markers`) |
+
+`Update.Locate` s'arrête avant toute modification s'il manque une piste
+MIDI ou de guide (EZD MIDI, Bass MIDI, Chords). Une piste automatisée
+absente est signalée et son automation ignorée.
+
+Un projet généré avant les marques est reconnu au nom de ses pistes (seule
+exception à la règle « pas de recherche par nom », limitée aux noms uniques
+du layout), avec un avertissement : ses items MIDI et texte des pistes MIDI
+et de guide, et tous ses marqueurs et régions, sont remplacés, puis ses
+pistes sont marquées.
 
 ---
 

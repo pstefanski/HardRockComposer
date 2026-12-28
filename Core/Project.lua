@@ -34,6 +34,13 @@ function Project.Apply(settings, config)
 
     Reaper.ClearMarkers()
 
+    Project.ApplyTempo(settings)
+
+end
+
+-- Replaces the tempo map with the song tempo and time signature.
+function Project.ApplyTempo(settings)
+
     Reaper.ClearTempoMarkers()
 
     Reaper.SetTempoAndTimeSignature(settings.tempo, settings.beats_per_bar, settings.beat_unit)

@@ -44,6 +44,25 @@ function Reaper.GetExtState(section, key)
 
 end
 
+-- Extended state saved with the current project.
+function Reaper.GetProjectExt(section, key)
+
+    local _, value = reaper.GetProjExtState(0, section, key)
+
+    if value == "" then
+        return nil
+    end
+
+    return value
+
+end
+
+function Reaper.SetProjectExt(section, key, value)
+
+    reaper.SetProjExtState(0, section, key, value)
+
+end
+
 function Reaper.SetExtState(section, key, value)
 
     reaper.SetExtState(section, key, value, true)
@@ -157,6 +176,46 @@ function Reaper.CreateTrack(name)
     reaper.GetSetMediaTrackInfo_String(track, "P_NAME", name, true)
 
     return track
+
+end
+
+-- Every track of the current project, in order.
+function Reaper.ProjectTracks()
+
+    local tracks = {}
+
+    for index = 0, reaper.CountTracks(0) - 1 do
+        table.insert(tracks, reaper.GetTrack(0, index))
+    end
+
+    return tracks
+
+end
+
+function Reaper.GetTrackName(track)
+
+    local _, name = reaper.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)
+
+    return name
+
+end
+
+-- Extended state stored in the project with a track ("P_EXT:<key>").
+function Reaper.GetTrackExt(track, key)
+
+    local ok, value = reaper.GetSetMediaTrackInfo_String(track, "P_EXT:" .. key, "", false)
+
+    if ok and value ~= "" then
+        return value
+    end
+
+    return nil
+
+end
+
+function Reaper.SetTrackExt(track, key, value)
+
+    reaper.GetSetMediaTrackInfo_String(track, "P_EXT:" .. key, value, true)
 
 end
 
@@ -391,6 +450,34 @@ end
 -- Markers
 --------------------------------------------------
 
+-- Every marker and region of the project: { index, isRegion, name }.
+function Reaper.ProjectMarkers()
+
+    local markers = {}
+    local _, numMarkers, numRegions = reaper.CountProjectMarkers(0)
+
+    for i = 0, numMarkers + numRegions - 1 do
+
+        local _, isRegion, _, _, name, index = reaper.EnumProjectMarkers(i)
+
+        table.insert(markers, {
+            index = index,
+            isRegion = isRegion,
+            name = name
+        })
+
+    end
+
+    return markers
+
+end
+
+function Reaper.DeleteMarker(index, isRegion)
+
+    reaper.DeleteProjectMarker(0, index, isRegion)
+
+end
+
 function Reaper.ClearMarkers()
 
     local _, numMarkers, numRegions = reaper.CountProjectMarkers(0)
@@ -405,9 +492,10 @@ function Reaper.ClearMarkers()
 
 end
 
+-- Returns the index of the new marker.
 function Reaper.AddMarker(name, position)
 
-    reaper.AddProjectMarker(0, false, position, 0, name, -1)
+    return reaper.AddProjectMarker(0, false, position, 0, name, -1)
 
 end
 
@@ -427,7 +515,7 @@ function Reaper.AddRegion(name, startTime, endTime, rgb)
 
     end
 
-    reaper.AddProjectMarker2(0, true, startTime, endTime, name, -1, color)
+    return reaper.AddProjectMarker2(0, true, startTime, endTime, name, -1, color)
 
 end
 
@@ -466,6 +554,57 @@ end
 function Reaper.SortMidi(take)
 
     reaper.MIDI_Sort(take)
+
+end
+
+--------------------------------------------------
+-- Items
+--------------------------------------------------
+
+-- Every item of a track.
+function Reaper.TrackItems(track)
+
+    local items = {}
+
+    for index = 0, reaper.CountTrackMediaItems(track) - 1 do
+        table.insert(items, reaper.GetTrackMediaItem(track, index))
+    end
+
+    return items
+
+end
+
+function Reaper.DeleteItem(item)
+
+    reaper.DeleteTrackMediaItem(reaper.GetMediaItem_Track(item), item)
+
+end
+
+-- Extended state stored in the project with an item ("P_EXT:<key>").
+function Reaper.GetItemExt(item, key)
+
+    local ok, value = reaper.GetSetMediaItemInfo_String(item, "P_EXT:" .. key, "", false)
+
+    if ok and value ~= "" then
+        return value
+    end
+
+    return nil
+
+end
+
+function Reaper.SetItemExt(item, key, value)
+
+    reaper.GetSetMediaItemInfo_String(item, "P_EXT:" .. key, value, true)
+
+end
+
+-- True for an item without take (a text item) or whose take is MIDI.
+function Reaper.IsMidiOrTextItem(item)
+
+    local take = reaper.GetActiveTake(item)
+
+    return take == nil or reaper.TakeIsMIDI(take)
 
 end
 
@@ -526,6 +665,20 @@ function Reaper.AddEnvelopePointDB(envelope, time, db, shape)
     local value = reaper.ScaleToEnvelopeMode(mode, 10 ^ (db / 20))
 
     reaper.InsertEnvelopePoint(envelope, time, value, shape or 1, 0, false, true)
+
+end
+
+-- The volume envelope of a track, or nil when it has none.
+function Reaper.FindVolumeEnvelope(track)
+
+    return reaper.GetTrackEnvelopeByName(track, "Volume")
+
+end
+
+-- Deletes every point of an envelope.
+function Reaper.ClearEnvelope(envelope)
+
+    reaper.DeleteEnvelopePointRange(envelope, -1e9, 1e9)
 
 end
 

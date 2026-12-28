@@ -7,7 +7,10 @@ function Markers.Apply(context, settings)
 
     if context.countIn then
 
-        Reaper.AddMarker("Count-in", 0)
+        table.insert(context.markers, {
+            index = Reaper.AddMarker("Count-in", 0),
+            isRegion = false
+        })
 
     end
 
@@ -17,7 +20,10 @@ function Markers.Apply(context, settings)
 
         local position = Reaper.QNToTime(positionQN)
 
-        Reaper.AddMarker(section.name, position)
+        table.insert(context.markers, {
+            index = Reaper.AddMarker(section.name, position),
+            isRegion = false
+        })
 
     end
 

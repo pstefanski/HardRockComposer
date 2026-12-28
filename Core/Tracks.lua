@@ -1,5 +1,6 @@
 local Reaper = require("Reaper")
 local Colors = require("Colors")
+local Marks = require("Marks")
 
 local Tracks = {}
 
@@ -23,6 +24,8 @@ function Tracks.Apply(layout, context)
         if group.folder ~= false then
 
             folderTrack = Reaper.CreateTrack(group.name)
+
+            Marks.Group(folderTrack, group.id)
 
             Colors.Apply(folderTrack, group)
 
@@ -52,6 +55,8 @@ function Tracks.Apply(layout, context)
         for _, track in ipairs(group.tracks) do
 
             lastTrack = Reaper.CreateTrack(track.name)
+
+            Marks.Track(lastTrack, track.id)
 
             Colors.Apply(lastTrack, track)
 
