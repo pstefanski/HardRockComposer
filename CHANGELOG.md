@@ -19,6 +19,11 @@
 - Onglet Drums & Bass : swing, humanisation, ligne de basse, notes de
   passage, courses avec les fills, et récapitulatif par section.
 - Tap tempo et boutons −1 / +1 dans l'onglet Song.
+- Icônes dessinées (`UI/Icons.lua`) : onglets, logo, seeds, signature,
+  alertes, étapes de la génération, bibliothèque des sections.
+- Onglets à icône avec le résumé du morceau sur la même ligne ; boutons à
+  contour ambrés, sélecteurs en bandeau souligné d'ambre, touches de
+  tonalité, tuiles pour la destination et la ligne de basse.
 - Barre de progression : `Generator.Start` renvoie une tâche qui exécute
   une étape du Builder par image (coroutine), avec la liste des étapes.
 - Nouveaux choix de session (`Core/Session.lua`) : `energy_end`, `feel`,

@@ -1,5 +1,4 @@
 local Harmony = require("Harmony")
-local Labels = require("UI.Labels")
 local Theme = require("UI.Theme")
 local Widgets = require("UI.Widgets")
 
@@ -16,7 +15,16 @@ local TAPS = 6
 
 local COUNT_INS = {0, 1, 2, 4}
 
-local TARGETS = Labels.TARGETS
+local TARGETS = {{
+    id = "replace",
+    label = "The current project",
+    detail = "Deletes every track of the project",
+    icon = "warn"
+}, {
+    id = "new_tab",
+    label = "A new project tab",
+    detail = "Keeps the current project open"
+}}
 
 local function ClampTempo(value)
 
@@ -63,7 +71,7 @@ local function DrawTempo(window, ImGui, ctx)
     Widgets.Caption(ImGui, ctx, "Tempo")
 
     ImGui.PushFont(ctx, nil, Theme.sizes.big)
-    ImGui.SetNextItemWidth(ctx, 120)
+    ImGui.SetNextItemWidth(ctx, 130)
 
     local changed, value = ImGui.InputDouble(ctx, "##tempo", options.tempo, 0, 0, "%.1f")
 
@@ -75,21 +83,21 @@ local function DrawTempo(window, ImGui, ctx)
 
     ImGui.SameLine(ctx)
     ImGui.AlignTextToFramePadding(ctx)
-    ImGui.TextDisabled(ctx, "BPM (quarter note)")
+    ImGui.TextDisabled(ctx, "BPM, quarter note")
 
-    if ImGui.Button(ctx, "-1", 40, 0) then
+    if ImGui.Button(ctx, "-1") then
         options.tempo = ClampTempo(options.tempo - 1)
     end
 
     ImGui.SameLine(ctx)
 
-    if ImGui.Button(ctx, "+1", 40, 0) then
+    if ImGui.Button(ctx, "+1") then
         options.tempo = ClampTempo(options.tempo + 1)
     end
 
     ImGui.SameLine(ctx)
 
-    if ImGui.Button(ctx, "Tap", 60, 0) then
+    if ImGui.Button(ctx, "Tap") then
 
         local tapped = Tap(window, ImGui.GetTime(ctx))
 
@@ -100,19 +108,19 @@ local function DrawTempo(window, ImGui, ctx)
     end
 
     ImGui.SetItemTooltip(ctx, "Click on each beat to set the tempo.")
+    ImGui.SameLine(ctx, 0, 14)
 
-    ImGui.Spacing(ctx)
-    Widgets.Chip(ImGui, ctx, string.format("Time signature %d/%d, set by the style", settings.beats_per_bar,
-        settings.beat_unit))
+    local x, y = ImGui.GetCursorScreenPos(ctx)
+
+    ImGui.SetCursorScreenPos(ctx, x, y + 3)
+    Widgets.Chip(ImGui, ctx, string.format("%d/%d · set by the style", settings.beats_per_bar, settings.beat_unit),
+        "lock")
 
 end
 
 local function DrawKey(window, ImGui, ctx)
 
     local options = window.options
-
-    Widgets.Caption(ImGui, ctx, "Key")
-
     local choices = {}
 
     for _, key in ipairs(Harmony.KEYS) do
@@ -122,34 +130,41 @@ local function DrawKey(window, ImGui, ctx)
         })
     end
 
+    Widgets.Caption(ImGui, ctx, "Key")
+
     -- Two rows of six keys.
-    local changed, value = Widgets.Segmented(ImGui, ctx, "Key", {table.unpack(choices, 1, 6)}, options.key, 44)
+    local available = ImGui.GetContentRegionAvail(ctx)
+    local width = math.floor((available - 5 * 4) / 6)
+    local changed, value = Widgets.Segmented(ImGui, ctx, "Key", {table.unpack(choices, 1, 6)}, options.key, width,
+        "keys")
 
     if changed then
         options.key = value
     end
 
-    changed, value = Widgets.Segmented(ImGui, ctx, "Key", {table.unpack(choices, 7, 12)}, options.key, 44)
+    changed, value = Widgets.Segmented(ImGui, ctx, "Key", {table.unpack(choices, 7, 12)}, options.key, width, "keys")
 
     if changed then
         options.key = value
     end
 
-    ImGui.Spacing(ctx)
-    Widgets.Muted(ImGui, ctx, string.format("The chords of the style are written in %s and transposed.",
+    Widgets.Muted(ImGui, ctx, string.format("The chords of the style are in %s and follow the key.",
         window.style.settings.key or "E"))
 
 end
 
-local function DrawSeed(ImGui, ctx, label, value, button, tooltip)
+local function DrawSeed(ImGui, ctx, label, id, value, tooltip)
 
-    ImGui.SetNextItemWidth(ctx, 130)
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.Text(ctx, label)
+    ImGui.SameLine(ctx, 90)
+    ImGui.SetNextItemWidth(ctx, 120)
 
-    local changed, result = ImGui.InputInt(ctx, label, value)
+    local changed, result = ImGui.InputInt(ctx, "##" .. id .. "_seed", value)
 
     ImGui.SameLine(ctx)
 
-    if ImGui.Button(ctx, button) then
+    if Widgets.IconButton(ImGui, ctx, "dice", "New", "new_" .. id) then
         result, changed = math.random(1, 9999), true
     end
 
@@ -166,14 +181,14 @@ local function DrawVariations(window, ImGui, ctx)
 
     Widgets.Caption(ImGui, ctx, "Variations")
 
-    changed, value = DrawSeed(ImGui, ctx, "Structure seed", options.structure_seed, "New structure",
+    changed, value = DrawSeed(ImGui, ctx, "Structure", "structure", options.structure_seed,
         "Draws the optional sections again.")
 
     if changed then
         options.structure_seed = value
     end
 
-    changed, value = DrawSeed(ImGui, ctx, "Groove seed", options.drum_seed, "New grooves",
+    changed, value = DrawSeed(ImGui, ctx, "Grooves", "grooves", options.drum_seed,
         "Draws the drum grooves, the fills and the bass passing notes again.")
 
     if changed then
@@ -190,11 +205,15 @@ local function DrawCountIn(window, ImGui, ctx)
     local choices = {}
     local listed = false
 
+    local function Label(bars)
+        return bars == 0 and "None" or bars == 1 and "1 bar" or string.format("%d bars", bars)
+    end
+
     for _, bars in ipairs(COUNT_INS) do
 
         table.insert(choices, {
             id = bars,
-            label = bars == 0 and "None" or tostring(bars)
+            label = Label(bars)
         })
 
         listed = listed or bars == options.count_in
@@ -204,17 +223,19 @@ local function DrawCountIn(window, ImGui, ctx)
     if not listed then
         table.insert(choices, {
             id = options.count_in,
-            label = tostring(options.count_in)
+            label = Label(options.count_in)
         })
     end
 
-    Widgets.Caption(ImGui, ctx, "Count-in (bars)")
+    Widgets.Caption(ImGui, ctx, "Count-in")
 
-    local changed, value = Widgets.Segmented(ImGui, ctx, "Count-in", choices, options.count_in, 52)
+    local changed, value = Widgets.Segmented(ImGui, ctx, "Count-in", choices, options.count_in)
 
     if changed then
         options.count_in = value
     end
+
+    Widgets.Muted(ImGui, ctx, "Bars of count-in before the song.")
 
 end
 
@@ -224,17 +245,22 @@ local function DrawTarget(window, ImGui, ctx)
 
     Widgets.Caption(ImGui, ctx, "Generate into")
 
-    local changed, value = Widgets.Segmented(ImGui, ctx, "Generate into", TARGETS, options.target, 140)
+    local available = ImGui.GetContentRegionAvail(ctx)
+    local changed, value = Widgets.Tiles(ImGui, ctx, "Generate into", TARGETS, options.target, (available - 10) / 2)
 
     if changed then
         options.target = value
     end
 
-    for _, target in ipairs(TARGETS) do
-        if target.id == options.target then
-            Widgets.Muted(ImGui, ctx, target.tooltip)
-        end
+end
+
+local function Card(id, draw, window, ImGui, ctx)
+
+    if Widgets.BeginCard(ImGui, ctx, id) then
+        draw(window, ImGui, ctx)
     end
+
+    Widgets.EndCard(ImGui, ctx)
 
 end
 
@@ -244,46 +270,31 @@ function SongTab.Draw(window, ImGui, ctx)
 
         ImGui.TableNextRow(ctx)
         ImGui.TableNextColumn(ctx)
-
-        if Widgets.BeginCard(ImGui, ctx, "tempo") then
-            DrawTempo(window, ImGui, ctx)
-        end
-
-        Widgets.EndCard(ImGui, ctx)
-
-        if Widgets.BeginCard(ImGui, ctx, "variations") then
-            DrawVariations(window, ImGui, ctx)
-        end
-
-        Widgets.EndCard(ImGui, ctx)
-
+        Card("tempo", DrawTempo, window, ImGui, ctx)
         ImGui.TableNextColumn(ctx)
+        Card("key", DrawKey, window, ImGui, ctx)
 
-        if Widgets.BeginCard(ImGui, ctx, "key") then
-            DrawKey(window, ImGui, ctx)
-        end
-
-        Widgets.EndCard(ImGui, ctx)
-
-        if Widgets.BeginCard(ImGui, ctx, "output") then
-            DrawCountIn(window, ImGui, ctx)
-            ImGui.Spacing(ctx)
-            DrawTarget(window, ImGui, ctx)
-        end
-
-        Widgets.EndCard(ImGui, ctx)
+        ImGui.TableNextRow(ctx)
+        ImGui.TableNextColumn(ctx)
+        Card("variations", DrawVariations, window, ImGui, ctx)
+        ImGui.TableNextColumn(ctx)
+        Card("count_in", DrawCountIn, window, ImGui, ctx)
 
         ImGui.EndTable(ctx)
 
     end
 
+    Card("target", DrawTarget, window, ImGui, ctx)
+
     ImGui.Spacing(ctx)
 
-    if ImGui.Button(ctx, "Reset to style defaults") then
+    if ImGui.TextLink(ctx, "Reset to style defaults") then
         window:ResetOptions()
     end
 
     ImGui.SetItemTooltip(ctx, "Every choice of this style goes back to the style, except where to generate.")
+    ImGui.SameLine(ctx)
+    ImGui.TextDisabled(ctx, "Choices are remembered for each style.")
 
 end
 

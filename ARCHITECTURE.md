@@ -611,7 +611,8 @@ UI/SongTab.lua        tempo (tap), tonalité, seeds, décompte, destination
 UI/StructureTab.lua   frise, bibliothèque, panneau de la section
 UI/DrumsTab.lua       swing, humanisation, ligne de basse, récapitulatif
 UI/PluginsTab.lua     état estimé des plugins
-UI/Widgets.lua        potentiomètres, sélecteurs, pastilles, grille de pas
+UI/Widgets.lua        potentiomètres, sélecteurs, tuiles, pastilles, grille de pas
+UI/Icons.lua          icônes dessinées (aucune police d'icônes)
 UI/Theme.lua          couleurs et arrondis du thème « studio »
 UI/Labels.lua         libellés des valeurs de la session
       │
@@ -619,6 +620,13 @@ UI/Labels.lua         libellés des valeurs de la session
       ├── Generator      génération et mise à jour du MIDI seul (aussi utilisée sans fenêtre)
       └── PluginScanner  état estimé des plugins installés
 ```
+
+Les onglets sont des boutons à icône dessinés par la fenêtre (et non la
+barre d'onglets d'ImGui), pour garder sur la même ligne le résumé du
+morceau ; seul l'onglet choisi est dessiné. Les icônes sont tracées dans une
+grille de 16 × 16 avec la liste de dessin d'ImGui. Les sélecteurs ont trois
+formes : bandeau sombre au choix souligné d'ambre, touches (tonalité) et
+tuiles (ligne de basse).
 
 La fenêtre ne contient aucune logique métier : tout passe par `Session`,
 `Generator` et `PluginScanner`, testés sans REAPER. Chaque fonction de
@@ -630,10 +638,11 @@ clics, les potentiomètres et le glisser-déposer.
 ## Frise de l'onglet Structure
 
 Chaque section est un bloc aussi large que ses mesures (au moins 46 px),
-de la couleur de sa région (`Data/ColorsPalette.lua`). Une section jouée
-selon le seed est plus pâle, une section désactivée presque transparente.
-Un triangle signale des coups d'ensemble, un carré une fin. L'énergie est
-dessinée sous la frise, en pente pour une rampe.
+de la couleur de sa région (`Data/ColorsPalette.lua`), le texte sombre sur
+les couleurs claires. Une section jouée selon le seed est hachurée, une
+section désactivée presque transparente, la section choisie entourée de
+blanc. L'énergie est dessinée sous la frise, en pente pour une rampe, avec
+un losange pour des coups d'ensemble et un carré pour une fin.
 
 - Glisser un bloc sur un autre le place avant ou après lui, selon la
   moitié survolée (`Session.MoveSectionTo`).

@@ -8,6 +8,7 @@
 --
 --     fake:Click("Generate")              -- next Button/InvisibleButton with this id
 --     fake:Click("Key/G")                 -- id inside PushID("Key")
+--     fake:Click("new_grooves")           -- "  New###new_grooves": the id after ###
 --     fake:Set("##tempo", 150)            -- next widget with this id returns true, 150
 --     fake:Drag("section/Energy in", -32) -- the knob is held and moved 32 px up
 --     fake:DoubleClick("Swing")           -- double-click on the item
@@ -32,7 +33,8 @@ local CONSTANTS = {
     "Col_HeaderActive", "Col_Tab", "Col_TabHovered", "Col_TabSelected", "Col_TabSelectedOverline", "Col_TitleBg",
     "Col_TitleBgActive", "Col_CheckMark", "Col_SliderGrab", "Col_SliderGrabActive", "Col_PlotHistogram",
     "Col_Separator", "Col_TableHeaderBg", "Col_TableBorderLight", "Col_TableBorderStrong", "Col_TableRowBgAlt",
-    "Col_DragDropTarget", "Col_ScrollbarBg", "Col_ScrollbarGrab", "StyleVar_WindowPadding", "StyleVar_WindowRounding",
+    "Col_DragDropTarget", "Col_ScrollbarBg", "Col_ScrollbarGrab", "Col_TextLink", "Col_PlotHistogramHovered",
+    "StyleVar_ChildBorderSize", "StyleVar_WindowPadding", "StyleVar_WindowRounding",
     "StyleVar_ChildRounding", "StyleVar_FrameRounding", "StyleVar_PopupRounding", "StyleVar_GrabRounding",
     "StyleVar_TabRounding", "StyleVar_ScrollbarRounding", "StyleVar_FramePadding", "StyleVar_ItemSpacing",
     "StyleVar_FrameBorderSize"
@@ -58,7 +60,8 @@ function FakeImGui.New()
             child = 0,
             group = 0,
             source = 0,
-            target = 0
+            target = 0,
+            clip = 0
         },
         lastItem = nil,
         drop = nil,
@@ -74,7 +77,9 @@ function FakeImGui.New()
         api[name] = 1 << (index - 1)
     end
 
+    -- As in ReaImGui, "Label###id" is identified by "id" only.
     local function Id(label)
+        label = label:match("###(.*)$") or label
         if #fake.ids == 0 then
             return label
         end
@@ -168,6 +173,8 @@ function FakeImGui.New()
     api.TableNextColumn = NoOp
     api.SetTooltip = NoOp
     api.SetItemTooltip = NoOp
+    api.Indent = NoOp
+    api.Unindent = NoOp
 
     function api.BeginTabBar()
         return true
@@ -208,6 +215,26 @@ function FakeImGui.New()
 
     function api.GetCursorScreenPos()
         return 0, 0
+    end
+
+    function api.GetWindowPos()
+        return 0, 0, nil
+    end
+
+    function api.GetWindowWidth()
+        return AVAILABLE_WIDTH + 36
+    end
+
+    function api.GetFrameHeight()
+        return 26
+    end
+
+    function api.GetItemRectMin()
+        return 0, 0, nil
+    end
+
+    function api.GetItemRectMax()
+        return 40, 26, nil
     end
 
     function api.GetMousePos()
@@ -278,7 +305,13 @@ function FakeImGui.New()
     --------------------------------------------------
 
     function api.Button(_, label)
-        Text(nil, (label:gsub("##.*$", "")))
+        local visible = label:gsub("##.*$", ""):gsub("^%s+", "")
+        Text(nil, visible)
+        return Clicked(label)
+    end
+
+    function api.TextLink(_, label)
+        Text(nil, label)
         return Clicked(label)
     end
 
@@ -411,6 +444,18 @@ function FakeImGui.New()
     api.DrawList_AddTriangleFilled = NoOp
     api.DrawList_PathArcTo = NoOp
     api.DrawList_PathStroke = NoOp
+    api.DrawList_PathLineTo = NoOp
+    api.DrawList_PathFillConcave = NoOp
+    api.DrawList_AddCircle = NoOp
+
+    -- The clip rects of a draw list must be balanced too.
+    function api.DrawList_PushClipRect()
+        Push("clip")
+    end
+
+    function api.DrawList_PopClipRect()
+        Pop("clip")
+    end
 
     function api.DrawList_AddText(_, x, y, color, text)
         assert(type(x) == "number" and type(y) == "number" and math.type(color) == "integer",

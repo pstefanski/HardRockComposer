@@ -89,16 +89,6 @@ Labels.ENDINGS = {{
     tooltip = "The crash of the last hit is choked at once."
 }}
 
-Labels.TARGETS = {{
-    id = "replace",
-    label = "Current project",
-    tooltip = "The tracks of the current project are replaced."
-}, {
-    id = "new_tab",
-    label = "New project tab",
-    tooltip = "The project is built in a new tab; the current one is kept."
-}}
-
 function Labels.Of(list, id)
 
     for _, entry in ipairs(list) do

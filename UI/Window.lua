@@ -5,6 +5,7 @@ local Generator = require("Generator")
 local Plugins = require("Plugins")
 local PluginScanner = require("PluginScanner")
 local Timing = require("Timing")
+local Version = require("Version")
 local Theme = require("UI.Theme")
 local Widgets = require("UI.Widgets")
 local SongTab = require("UI.SongTab")
@@ -19,16 +20,42 @@ local PluginsTab = require("UI.PluginsTab")
 -- PluginScanner. ReaImGui is passed to Frame(), so the window can be run
 -- with a fake ImGui in the tests.
 --
--- The header (style, Generate, Update MIDI only, song summary) stays
--- visible above four tabs: Song, Structure, Drums & Bass and Plugins.
+-- The header (style, Update MIDI only, Generate) and the row of tabs with
+-- the summary of the song stay visible above the tab drawn: Song,
+-- Structure, Drums & Bass or Plugins.
 --------------------------------------------------
 
 local Window = {}
 
 Window.__index = Window
 
-local HEADER_BUTTONS_WIDTH = 290
 local MIN_WIDTH, MIN_HEIGHT = 820, 560
+
+-- Heights of the header and of the row of tabs, in pixels.
+local HEADER_HEIGHT = 50
+local TABS_HEIGHT = 46
+
+local TABS = {{
+    id = "song",
+    label = "Song",
+    icon = "song",
+    module = SongTab
+}, {
+    id = "structure",
+    label = "Structure",
+    icon = "structure",
+    module = StructureTab
+}, {
+    id = "drums",
+    label = "Drums & Bass",
+    icon = "drums",
+    module = DrumsTab
+}, {
+    id = "plugins",
+    label = "Plugins",
+    icon = "plugins",
+    module = PluginsTab
+}}
 
 --------------------------------------------------
 -- State
@@ -36,7 +63,9 @@ local MIN_WIDTH, MIN_HEIGHT = 820, 560
 
 function Window.New()
 
-    local self = setmetatable({}, Window)
+    local self = setmetatable({
+        tab = "song"
+    }, Window)
 
     self.styles = StyleLoader.Available()
 
@@ -200,25 +229,47 @@ function Window:ResetOptions()
 end
 
 --------------------------------------------------
--- Header
+-- Header and tabs
 --------------------------------------------------
+
+local function ShortVersion()
+
+    return "v" .. (Version.VERSION:match("^(%d+%.%d+)") or Version.VERSION)
+
+end
 
 function Window:DrawHeader(ImGui, ctx)
 
+    local c = Theme.colors
     local options = self.options
     local settings = self.style.settings
-    local running = self:IsRunning()
+    local drawList = ImGui.GetWindowDrawList(ctx)
+    local windowX = ImGui.GetWindowPos(ctx)
+    local windowWidth = ImGui.GetWindowWidth(ctx)
+    local x, y = ImGui.GetCursorScreenPos(ctx)
+    local available = ImGui.GetContentRegionAvail(ctx)
 
-    ImGui.PushStyleColor(ctx, ImGui.Col_Text, Theme.colors.accent)
+    -- Bands behind the header and the tabs.
+    ImGui.DrawList_AddRectFilled(drawList, windowX, y - 14, windowX + windowWidth, y + HEADER_HEIGHT, c.header)
+    ImGui.DrawList_AddLine(drawList, windowX, y + HEADER_HEIGHT, windowX + windowWidth, y + HEADER_HEIGHT, c.line)
+    ImGui.DrawList_AddLine(drawList, windowX, y + HEADER_HEIGHT + TABS_HEIGHT, windowX + windowWidth,
+        y + HEADER_HEIGHT + TABS_HEIGHT, c.line)
+
+    -- Logo, name and version.
+    ImGui.SetCursorScreenPos(ctx, x, y + 4)
+    Widgets.Logo(ImGui, ctx, 30)
+    ImGui.SetCursorScreenPos(ctx, x + 40, y + 4)
     ImGui.PushFont(ctx, nil, Theme.sizes.title)
-    ImGui.AlignTextToFramePadding(ctx)
     ImGui.Text(ctx, "HARDROCK COMPOSER")
     ImGui.PopFont(ctx)
-    ImGui.PopStyleColor(ctx)
+    ImGui.SetCursorScreenPos(ctx, x + 40, y + 22)
+    ImGui.PushFont(ctx, nil, Theme.sizes.small)
+    ImGui.TextDisabled(ctx, ShortVersion())
+    ImGui.PopFont(ctx)
 
-    ImGui.SameLine(ctx, 0, 18)
-    ImGui.BeginDisabled(ctx, running)
+    ImGui.BeginDisabled(ctx, self:IsRunning())
 
+    -- Style.
     local names = {}
     local current = 0
 
@@ -232,7 +283,10 @@ function Window:DrawHeader(ImGui, ctx)
 
     end
 
-    ImGui.SetNextItemWidth(ctx, 150)
+    ImGui.SetCursorScreenPos(ctx, x + 230, y - 2)
+    Widgets.Caption(ImGui, ctx, "Style")
+    ImGui.SetCursorScreenPos(ctx, x + 230, y + 14)
+    ImGui.SetNextItemWidth(ctx, 170)
 
     local changed, value = ImGui.Combo(ctx, "##style", current, table.concat(names, "\0") .. "\0")
 
@@ -241,21 +295,14 @@ function Window:DrawHeader(ImGui, ctx)
         self:SelectStyle(self.styles[value + 1].id)
     end
 
-    ImGui.SetItemTooltip(ctx, "Style: the instruments, grooves and song of the project.")
-
-    ImGui.SameLine(ctx)
+    ImGui.SetItemTooltip(ctx, "The instruments, grooves and song of the project.")
+    ImGui.SameLine(ctx, 0, 12)
     ImGui.AlignTextToFramePadding(ctx)
-    ImGui.TextDisabled(ctx, string.format("%g BPM  ·  %s  ·  %d/%d", options.tempo, options.key, settings.beats_per_bar,
+    ImGui.TextDisabled(ctx, string.format("%g BPM · %s · %d/%d", options.tempo, options.key, settings.beats_per_bar,
         settings.beat_unit))
 
-    ImGui.SameLine(ctx)
-
-    local available = ImGui.GetContentRegionAvail(ctx)
-
-    if available > HEADER_BUTTONS_WIDTH then
-        ImGui.Dummy(ctx, available - HEADER_BUTTONS_WIDTH, 1)
-        ImGui.SameLine(ctx)
-    end
+    -- Actions, on the right.
+    ImGui.SetCursorScreenPos(ctx, x + available - 276, y + 14)
 
     if Widgets.GhostButton(ImGui, ctx, "Update MIDI only", 150, 0) then
         self:Generate("update_midi")
@@ -266,30 +313,90 @@ function Window:DrawHeader(ImGui, ctx)
 
     ImGui.SameLine(ctx)
 
-    if Widgets.AccentButton(ImGui, ctx, "Generate", 120, 0) then
+    if Widgets.AccentButton(ImGui, ctx, "Generate", 118, 0) then
         self:Generate()
     end
 
     ImGui.SetItemTooltip(ctx, options.target == "new_tab" and "Builds the whole project in a new tab." or
         "Builds the whole project in the current tab: its tracks are replaced.")
 
+    self:DrawTabRow(ImGui, ctx, x, y + HEADER_HEIGHT + 8, available)
+
     ImGui.EndDisabled(ctx)
 
-    -- Summary of the song.
-    local bars, optional, seconds = self:Length()
+    ImGui.SetCursorScreenPos(ctx, x, y + HEADER_HEIGHT + TABS_HEIGHT + 12)
+    ImGui.Dummy(ctx, 1, 1)
 
-    Widgets.Chip(ImGui, ctx, string.format("%d sections", #options.sections))
-    ImGui.SameLine(ctx)
-    Widgets.Chip(ImGui, ctx, string.format("%d bars", bars))
-    ImGui.SameLine(ctx)
-    Widgets.Chip(ImGui, ctx, Window.Clock(seconds))
+end
 
-    if optional > 0 then
-        ImGui.SameLine(ctx)
-        Widgets.Chip(ImGui, ctx, string.format("+ up to %d bars from the seed", optional))
+function Window:DrawTabRow(ImGui, ctx, x, y, available)
+
+    local c = Theme.colors
+    local drawList = ImGui.GetWindowDrawList(ctx)
+
+    ImGui.SetCursorScreenPos(ctx, x, y)
+    ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
+
+    for index, tab in ipairs(TABS) do
+
+        if index > 1 then
+            ImGui.SameLine(ctx, 0, 4)
+        end
+
+        local selected = self.tab == tab.id
+
+        ImGui.PushStyleColor(ctx, ImGui.Col_Button, selected and c.field or 0x00000000)
+        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, c.field)
+        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, c.fieldActive)
+        ImGui.PushStyleColor(ctx, ImGui.Col_Text, selected and c.white or c.caption)
+
+        if Widgets.IconButton(ImGui, ctx, tab.icon, tab.label, "tab_" .. tab.id, selected and c.white or c.caption) then
+            self.tab = tab.id
+        end
+
+        ImGui.PopStyleColor(ctx, 4)
+
+        if selected then
+
+            local left = ImGui.GetItemRectMin(ctx)
+            local right, bottom = ImGui.GetItemRectMax(ctx)
+
+            ImGui.DrawList_AddRectFilled(drawList, left + 2, bottom - 2, right - 2, bottom, c.accent, 1)
+
+        end
+
     end
 
-    ImGui.Spacing(ctx)
+    ImGui.PopStyleVar(ctx)
+
+    -- Summary of the song, on the right.
+    local bars, optional, seconds = self:Length()
+    local chips = {string.format("%d sections", #self.options.sections), string.format("%d bars", bars),
+                   Window.Clock(seconds)}
+
+    if optional > 0 then
+        table.insert(chips, string.format("+%d bars from the seed", optional))
+    end
+
+    local width = 0
+
+    for _, chip in ipairs(chips) do
+        width = width + Widgets.ChipWidth(ImGui, ctx, chip) + 6
+    end
+
+    local chipY = y + 5
+
+    for index, chip in ipairs(chips) do
+
+        if index == 1 then
+            ImGui.SetCursorScreenPos(ctx, x + available - width, chipY)
+        else
+            ImGui.SameLine(ctx, 0, 6)
+        end
+
+        Widgets.Chip(ImGui, ctx, chip)
+
+    end
 
 end
 
@@ -301,32 +408,51 @@ function Window:DrawProgress(ImGui, ctx)
 
     local job = self.job
     local c = Theme.colors
+    local fraction = (job.index - 1) / job.count
 
     if Widgets.BeginCard(ImGui, ctx, "progress") then
 
-        ImGui.PushFont(ctx, nil, Theme.sizes.title)
-        ImGui.Text(ctx, job.mode == "update_midi" and "Updating the MIDI..." or "Generating the project...")
+        Widgets.Caption(ImGui, ctx, job.mode == "update_midi" and "Updating the MIDI" or "Generating")
+
+        ImGui.PushFont(ctx, nil, Theme.sizes.heading)
+        ImGui.Text(ctx, string.format("%s · %g BPM in %s", self.style.name, self.options.tempo, self.options.key))
         ImGui.PopFont(ctx)
 
-        ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, c.field)
-        ImGui.ProgressBar(ctx, (job.index - 1) / job.count, -1, 22,
-            string.format("Step %d of %d - %s...", job.index, job.count, job.label))
-        ImGui.PopStyleColor(ctx)
+        ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameRounding, 7)
+        ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
+        ImGui.ProgressBar(ctx, fraction, -1, 14, "")
+        ImGui.PopStyleVar(ctx, 2)
+
+        local percent = string.format("%d%%", math.floor(fraction * 100 + 0.5))
+        local width = ImGui.GetContentRegionAvail(ctx)
+        local percentWidth = ImGui.CalcTextSize(ctx, percent)
+
+        ImGui.Text(ctx, string.format("Step %d of %d · %s", job.index, job.count, job.label))
+        -- Right-aligned: the offset counts from the left edge of the card,
+        -- padding (16 px) included.
+        ImGui.SameLine(ctx, 16 + width - percentWidth)
+        ImGui.Text(ctx, percent)
         ImGui.Spacing(ctx)
 
-        for index, stage in ipairs(job.stages) do
+        if ImGui.BeginTable(ctx, "stages", 2, ImGui.TableFlags_None) then
 
-            local color = index < job.index and c.ok or index == job.index and c.accent or c.dim
-            local mark = index < job.index and "done" or index == job.index and "now" or ""
+            for index, stage in ipairs(job.stages) do
 
-            ImGui.PushStyleColor(ctx, ImGui.Col_Text, color)
-            ImGui.Text(ctx, string.format("%-5s %s", mark, stage.label))
-            ImGui.PopStyleColor(ctx)
+                local done, now = index < job.index, index == job.index
+
+                ImGui.TableNextColumn(ctx)
+                Widgets.IconText(ImGui, ctx, done and "check" or now and "dot" or "circle", stage.label,
+                    done and c.ok or now and c.accent or c.dim, (done or now) and c.text or c.todo)
+
+            end
+
+            ImGui.EndTable(ctx)
 
         end
 
         ImGui.Spacing(ctx)
-        Widgets.Muted(ImGui, ctx, "The whole generation is one undo point in REAPER.")
+        Widgets.Muted(ImGui, ctx, "The window closes when the project is ready; the summary stays in the " ..
+            "REAPER console. Undo removes the whole generation at once.")
 
     end
 
@@ -344,42 +470,59 @@ function Window:DrawResult(ImGui, ctx)
 
     local c = Theme.colors
 
-    if Widgets.BeginCard(ImGui, ctx, "result") then
+    if result.ok and result.update then
 
-        if result.ok and result.update then
+        if Widgets.BeginCard(ImGui, ctx, "result", 0, "warning") then
 
-            ImGui.TextColored(ctx, c.ok, string.format("Updated %d sections (MIDI only).", result.sections))
+            Widgets.IconText(ImGui, ctx, "check", string.format("%d sections updated (MIDI only)", result.sections),
+                c.ok, c.okText)
+            ImGui.Indent(ctx, 22)
 
             for _, warning in ipairs(result.warnings) do
-                ImGui.TextColored(ctx, c.warning, warning)
+                Widgets.IconText(ImGui, ctx, "warn", warning, c.ghostText, c.ghostText)
             end
 
             if ImGui.Button(ctx, "Close") then
                 self.finished = true
             end
 
-        elseif result.ok then
+            ImGui.Unindent(ctx, 22)
 
-            local summary = result.summary
+        end
 
-            ImGui.TextColored(ctx, c.ok, string.format("Generated %d sections.", result.sections))
-            ImGui.Text(ctx, string.format("Plugins: %d loaded, %d substituted, %d missing", summary.loaded,
-                #summary.substituted, #summary.missing))
+        Widgets.EndCard(ImGui, ctx)
 
-        else
+    elseif result.ok then
 
-            ImGui.TextColored(ctx, c.error, result.update and "Update failed:" or "Generation failed:")
+        if Widgets.BeginCard(ImGui, ctx, "result") then
+            Widgets.IconText(ImGui, ctx, "check", string.format("%d sections generated", result.sections), c.ok,
+                c.okText)
+        end
+
+        Widgets.EndCard(ImGui, ctx)
+
+    else
+
+        if Widgets.BeginCard(ImGui, ctx, "result", 0, "error") then
+
+            Widgets.IconText(ImGui, ctx, "warn", result.update and "Update failed" or "Generation failed",
+                c.errorIcon, c.errorText)
+            ImGui.Indent(ctx, 22)
             ImGui.TextWrapped(ctx, result.message)
 
             if result.update then
                 Widgets.Muted(ImGui, ctx, "Nothing was changed in the project.")
             end
 
+            ImGui.Unindent(ctx, 22)
+
         end
+
+        Widgets.EndCard(ImGui, ctx)
 
     end
 
-    Widgets.EndCard(ImGui, ctx)
+    ImGui.Spacing(ctx)
 
 end
 
@@ -387,25 +530,13 @@ end
 -- Frame
 --------------------------------------------------
 
-function Window:DrawTabs(ImGui, ctx)
+function Window:DrawTab(ImGui, ctx)
 
-    if not ImGui.BeginTabBar(ctx, "tabs") then
-        return
-    end
-
-    local tabs = {{"Song", SongTab}, {"Structure", StructureTab}, {"Drums & Bass", DrumsTab}, {"Plugins", PluginsTab}}
-
-    for _, tab in ipairs(tabs) do
-
-        if ImGui.BeginTabItem(ctx, tab[1]) then
-            ImGui.Spacing(ctx)
-            tab[2].Draw(self, ImGui, ctx)
-            ImGui.EndTabItem(ctx)
+    for _, tab in ipairs(TABS) do
+        if tab.id == self.tab then
+            tab.module.Draw(self, ImGui, ctx)
         end
-
     end
-
-    ImGui.EndTabBar(ctx)
 
 end
 
@@ -444,7 +575,7 @@ function Window:Frame(ImGui, ctx)
             self:DrawProgress(ImGui, ctx)
         else
             self:DrawResult(ImGui, ctx)
-            self:DrawTabs(ImGui, ctx)
+            self:DrawTab(ImGui, ctx)
         end
 
         ImGui.End(ctx)

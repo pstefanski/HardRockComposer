@@ -2,6 +2,7 @@ local Session = require("Session")
 local Theme = require("UI.Theme")
 local Widgets = require("UI.Widgets")
 local Labels = require("UI.Labels")
+local Icons = require("UI.Icons")
 
 --------------------------------------------------
 -- Structure tab: the song as a track of blocks, its energy under it, the
@@ -199,11 +200,10 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
 
     -- The block.
     local color = Theme.SectionColor(source and source.color)
+    local textColor = Theme.TextOn(color)
 
     if section.play == "never" then
-        color = Theme.Alpha(color, 0.25)
-    elseif section.play == "seed" then
-        color = Theme.Alpha(color, 0.6)
+        color, textColor = Theme.Alpha(color, 0.25), c.muted
     end
 
     if hovered then
@@ -211,17 +211,36 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
     end
 
     if window.dragging == index then
-        ImGui.DrawList_AddRect(drawList, x, y, x + width, y + TRACK_HEIGHT, c.muted, 8, ImGui.DrawFlags_None, 1)
-    else
-        ImGui.DrawList_AddRectFilled(drawList, x, y, x + width, y + TRACK_HEIGHT, color, 8)
+
+        -- The place the block leaves while it is dragged.
+        ImGui.DrawList_AddRectFilled(drawList, x, y, x + width, y + TRACK_HEIGHT, Theme.Alpha(color, 0.12), 8)
+        ImGui.DrawList_AddRect(drawList, x, y, x + width, y + TRACK_HEIGHT, color, 8, ImGui.DrawFlags_None, 2)
+
+        return action
+
+    end
+
+    ImGui.DrawList_AddRectFilled(drawList, x, y, x + width, y + TRACK_HEIGHT, color, 8)
+
+    -- Hatched: played or not depending on the structure seed.
+    if section.play == "seed" then
+
+        ImGui.DrawList_PushClipRect(drawList, x, y, x + width, y + TRACK_HEIGHT, true)
+
+        for offset = -TRACK_HEIGHT, width, 12 do
+            ImGui.DrawList_AddLine(drawList, x + offset, y + TRACK_HEIGHT, x + offset + TRACK_HEIGHT, y, 0x00000024,
+                6)
+        end
+
+        ImGui.DrawList_PopClipRect(drawList)
+
     end
 
     if window.selected == index then
-        ImGui.DrawList_AddRect(drawList, x - 1, y - 1, x + width + 1, y + TRACK_HEIGHT + 1, c.accent, 9,
+        ImGui.DrawList_AddRect(drawList, x - 2, y - 2, x + width + 2, y + TRACK_HEIGHT + 2, c.white, 10,
             ImGui.DrawFlags_None, 2)
     end
 
-    local textColor = section.play == "never" and c.muted or c.text
     local detail = string.format("%d bars", section.bars)
 
     if section.play == "seed" then
@@ -230,24 +249,14 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
         detail = "off"
     end
 
-    ImGui.DrawList_AddText(drawList, x + 8, y + 9, textColor, Fit(ImGui, ctx, section.name, width - 14))
-    ImGui.DrawList_AddText(drawList, x + 8, y + 31, Theme.Alpha(textColor, 0.7), Fit(ImGui, ctx, detail, width - 14))
-
-    -- Markers: band hits (triangle), ending (square), feel.
-    if #section.hits.positions > 0 then
-        ImGui.DrawList_AddTriangleFilled(drawList, x + width - 14, y + 6, x + width - 6, y + 6, x + width - 10, y + 13,
-            c.text)
+    if section.feel ~= "normal" then
+        detail = detail .. (section.feel == "half_time" and " · 1/2" or " · x2")
     end
 
-    if section.ending ~= "none" then
-        ImGui.DrawList_AddRectFilled(drawList, x + width - 13, y + TRACK_HEIGHT - 13, x + width - 6,
-            y + TRACK_HEIGHT - 6, c.text, 1)
-    end
-
-    if section.feel ~= "normal" and width > 70 then
-        ImGui.DrawList_AddText(drawList, x + width - 30, y + 31, Theme.Alpha(textColor, 0.7),
-            section.feel == "half_time" and "1/2" or "x2")
-    end
+    ImGui.PushFont(ctx, nil, Theme.sizes.small + 1)
+    ImGui.DrawList_AddText(drawList, x + 7, y + 8, textColor, Fit(ImGui, ctx, section.name, width - 12))
+    ImGui.PopFont(ctx)
+    ImGui.DrawList_AddText(drawList, x + 7, y + 30, Theme.Alpha(textColor, 0.8), Fit(ImGui, ctx, detail, width - 12))
 
     if hovered then
         ImGui.SetTooltip(ctx, string.format("%s: %d bars (%s)\nClick to edit, drag to move.", section.name,
@@ -255,6 +264,28 @@ local function DrawBlock(window, ImGui, ctx, drawList, index, section, x, y, wid
     end
 
     return action
+
+end
+
+-- A diamond (band hits) or a square (ending) on the base line.
+local function DrawMarker(ImGui, drawList, x, y, diamond)
+
+    local c = Theme.colors
+    local r = 4.5
+
+    if diamond then
+        ImGui.DrawList_AddTriangleFilled(drawList, x - r, y, x, y - r, x + r, y, c.background)
+        ImGui.DrawList_AddTriangleFilled(drawList, x - r, y, x + r, y, x, y + r, c.background)
+        ImGui.DrawList_PathLineTo(drawList, x - r, y)
+        ImGui.DrawList_PathLineTo(drawList, x, y - r)
+        ImGui.DrawList_PathLineTo(drawList, x + r, y)
+        ImGui.DrawList_PathLineTo(drawList, x, y + r)
+        ImGui.DrawList_PathLineTo(drawList, x - r, y)
+        ImGui.DrawList_PathStroke(drawList, c.text, ImGui.DrawFlags_None, 1.5)
+    else
+        ImGui.DrawList_AddRectFilled(drawList, x - r, y - r, x + r, y + r, c.background)
+        ImGui.DrawList_AddRect(drawList, x - r, y - r, x + r, y + r, c.text, 0, ImGui.DrawFlags_None, 1.5)
+    end
 
 end
 
@@ -268,15 +299,28 @@ local function DrawEnergy(ImGui, drawList, sections, positions, widths, y)
     for index, section in ipairs(sections) do
 
         local x0, x1 = positions[index], positions[index] + widths[index]
-        local y0 = base - section.energy * ENERGY_HEIGHT
-        local y1 = base - section.energy_end * ENERGY_HEIGHT
-        local alpha = section.play == "never" and 0.08 or 0.28
+        local y0 = base - section.energy * (ENERGY_HEIGHT - 8)
+        local y1 = base - section.energy_end * (ENERGY_HEIGHT - 8)
+        local alpha = section.play == "never" and 0.06 or 0.18
 
         ImGui.DrawList_AddTriangleFilled(drawList, x0, base, x0, y0, x1, y1, Theme.Alpha(c.accent, alpha))
         ImGui.DrawList_AddTriangleFilled(drawList, x0, base, x1, y1, x1, base, Theme.Alpha(c.accent, alpha))
 
         if section.play ~= "never" then
             ImGui.DrawList_AddLine(drawList, x0, y0, x1, y1, c.accent, 2)
+        end
+
+    end
+
+    -- Markers of the last bar: band hits, ending.
+    for index, section in ipairs(sections) do
+
+        local x = positions[index] + widths[index] - 6
+
+        if section.ending ~= "none" then
+            DrawMarker(ImGui, drawList, x, base - 5, false)
+        elseif #section.hits.positions > 0 then
+            DrawMarker(ImGui, drawList, x, base - 5, true)
         end
 
     end
@@ -366,8 +410,8 @@ local function DrawSong(window, ImGui, ctx)
     end
 
     ImGui.Text(ctx, length)
-    Widgets.Muted(ImGui, ctx, "Click a block to edit it, drag it to move it. Energy under the track. " ..
-        "Triangle: band hits. Square: ending.")
+    Widgets.Muted(ImGui, ctx, "Click a block to edit it, drag it to move it. Under the track: the energy, " ..
+        "band hits (diamond) and the ending (square). Hatched: played depending on the structure seed.")
 
     Apply(window, action)
 
@@ -377,10 +421,45 @@ end
 -- Library
 --------------------------------------------------
 
+-- A section of the library: a pill outlined in its color, with a grip
+-- and a dot. Returns true when clicked.
+local function Pill(ImGui, ctx, drawList, source)
+
+    local c = Theme.colors
+    local color = Theme.SectionColor(source.color)
+    local room = "  "
+
+    while ImGui.CalcTextSize(ctx, room) < 30 do
+        room = room .. " "
+    end
+
+    ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameRounding, 14)
+    ImGui.PushStyleColor(ctx, ImGui.Col_Button, 0x00000000)
+    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, Theme.Alpha(color, 0.25))
+    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, Theme.Alpha(color, 0.4))
+    ImGui.PushStyleColor(ctx, ImGui.Col_Border, color)
+
+    local clicked = ImGui.Button(ctx, room .. source.name .. "###lib_" .. source.id)
+
+    ImGui.PopStyleColor(ctx, 4)
+    ImGui.PopStyleVar(ctx)
+
+    local x, y = ImGui.GetItemRectMin(ctx)
+    local _, bottom = ImGui.GetItemRectMax(ctx)
+    local middle = (y + bottom) / 2
+
+    Icons.Draw(ImGui, drawList, "grip", x + 8, middle - 6, 12, c.caption)
+    ImGui.DrawList_AddCircleFilled(drawList, x + 26, middle, 4, color)
+
+    return clicked
+
+end
+
 local function DrawLibrary(window, ImGui, ctx)
 
     Widgets.Caption(ImGui, ctx, "Sections of the style")
 
+    local drawList = ImGui.GetWindowDrawList(ctx)
     local _, selected = window:SelectedSection()
     local available = ImGui.GetContentRegionAvail(ctx)
     local lineWidth = 0
@@ -388,28 +467,20 @@ local function DrawLibrary(window, ImGui, ctx)
 
     for index, source in ipairs(window.style.structure) do
 
-        local label = source.name .. "##lib_" .. source.id
-        local width = ImGui.CalcTextSize(ctx, source.name) + 20
+        local width = ImGui.CalcTextSize(ctx, source.name) + 64
 
         if index > 1 and lineWidth + width < available then
-            ImGui.SameLine(ctx)
+            ImGui.SameLine(ctx, 0, 6)
         else
             lineWidth = 0
         end
 
-        lineWidth = lineWidth + width + 8
+        lineWidth = lineWidth + width + 6
 
-        local color = Theme.SectionColor(source.color)
-
-        ImGui.PushStyleColor(ctx, ImGui.Col_Button, Theme.Alpha(color, 0.55))
-        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, Theme.Alpha(color, 0.8))
-        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, color)
-
-        if ImGui.Button(ctx, label) then
+        if Pill(ImGui, ctx, drawList, source) then
             insert = source.id
         end
 
-        ImGui.PopStyleColor(ctx, 3)
         ImGui.SetItemTooltip(ctx, "Drag into the song, or click to add it after the selected section.")
 
         if ImGui.BeginDragDropSource(ctx, ImGui.DragDropFlags_None) then

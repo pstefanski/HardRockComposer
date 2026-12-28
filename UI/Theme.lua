@@ -10,28 +10,49 @@ local Theme = {}
 
 Theme.colors = {
     background = 0x17181BFF,
+    header = 0x141518FF,
+    line = 0x26282DFF,
     panel = 0x202227FF,
     border = 0x2F3238FF,
     field = 0x2A2D33FF,
+    fieldBorder = 0x3A3D44FF,
     fieldHovered = 0x33363DFF,
     fieldActive = 0x3A3D44FF,
     text = 0xECECECFF,
+    white = 0xFFFFFFFF,
     muted = 0x9A9EA6FF,
-    dim = 0x5F636BFF,
+    caption = 0xA3A7AEFF,
+    soft = 0xC9CCD2FF,
+    dim = 0x5A5D64FF,
+    todo = 0x8A8E96FF,
     accent = 0xF0A030FF,
     accentHovered = 0xF5B04AFF,
     accentActive = 0xD98E22FF,
     accentText = 0x17130BFF,
+    ghostText = 0xF6B95AFF,
+    warm = 0x2A2410FF,
+    segment = 0x17181BFF,
+    segmentBorder = 0x33363DFF,
+    segmentOn = 0x3A3D44FF,
+    segmentText = 0xB9BDC4FF,
+    beat = 0x33363DFF,
     ok = 0x6BCB77FF,
-    warning = 0xF4A261FF,
-    error = 0xE76F51FF
+    okText = 0x8FDD99FF,
+    warning = 0xF6B95AFF,
+    error = 0xE76F51FF,
+    errorBackground = 0x2C1A16FF,
+    errorIcon = 0xFF8A70FF,
+    errorText = 0xFF9B84FF
 }
 
 -- Font sizes (the default font of ReaImGui, scaled).
 Theme.sizes = {
-    title = 18,
+    title = 14,
+    heading = 22,
     big = 30,
-    caption = 11
+    value = 15,
+    small = 11,
+    caption = 10
 }
 
 -- `color` with another opacity (0..1).
@@ -47,6 +68,15 @@ function Theme.SectionColor(name)
     local rgb = ColorsPalette[name] or {120, 120, 120}
 
     return (rgb[1] << 24) | (rgb[2] << 16) | (rgb[3] << 8) | 0xFF
+
+end
+
+-- Dark text on light colors, white text on dark ones.
+function Theme.TextOn(color)
+
+    local r, g, b = (color >> 24) & 0xFF, (color >> 16) & 0xFF, (color >> 8) & 0xFF
+
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 140 and 0x10151DFF or Theme.colors.white
 
 end
 
@@ -79,9 +109,10 @@ local function StyleColors(ImGui)
         {ImGui.Col_WindowBg, c.background},
         {ImGui.Col_ChildBg, c.panel},
         {ImGui.Col_PopupBg, c.panel},
-        {ImGui.Col_Border, c.border},
+        {ImGui.Col_Border, c.fieldBorder},
         {ImGui.Col_Text, c.text},
         {ImGui.Col_TextDisabled, c.muted},
+        {ImGui.Col_TextLink, c.ghostText},
         {ImGui.Col_FrameBg, c.field},
         {ImGui.Col_FrameBgHovered, c.fieldHovered},
         {ImGui.Col_FrameBgActive, c.fieldActive},
@@ -91,16 +122,13 @@ local function StyleColors(ImGui)
         {ImGui.Col_Header, c.field},
         {ImGui.Col_HeaderHovered, c.fieldHovered},
         {ImGui.Col_HeaderActive, c.fieldActive},
-        {ImGui.Col_Tab, c.background},
-        {ImGui.Col_TabHovered, c.fieldHovered},
-        {ImGui.Col_TabSelected, c.panel},
-        {ImGui.Col_TabSelectedOverline, c.accent},
         {ImGui.Col_TitleBg, c.background},
         {ImGui.Col_TitleBgActive, c.background},
         {ImGui.Col_CheckMark, c.accent},
         {ImGui.Col_SliderGrab, c.accent},
         {ImGui.Col_SliderGrabActive, c.accentActive},
         {ImGui.Col_PlotHistogram, c.accent},
+        {ImGui.Col_PlotHistogramHovered, c.accent},
         {ImGui.Col_Separator, c.border},
         {ImGui.Col_TableHeaderBg, c.field},
         {ImGui.Col_TableBorderLight, c.border},
@@ -116,15 +144,16 @@ end
 local function StyleVars(ImGui)
 
     return {
-        {ImGui.StyleVar_WindowPadding, 14, 12},
+        {ImGui.StyleVar_WindowPadding, 18, 14},
+        {ImGui.StyleVar_ChildBorderSize, 1},
         {ImGui.StyleVar_WindowRounding, 8},
         {ImGui.StyleVar_ChildRounding, 12},
-        {ImGui.StyleVar_FrameRounding, 6},
+        {ImGui.StyleVar_FrameRounding, 8},
+        {ImGui.StyleVar_FrameBorderSize, 1},
         {ImGui.StyleVar_PopupRounding, 6},
         {ImGui.StyleVar_GrabRounding, 6},
-        {ImGui.StyleVar_TabRounding, 6},
         {ImGui.StyleVar_ScrollbarRounding, 6},
-        {ImGui.StyleVar_FramePadding, 9, 5},
+        {ImGui.StyleVar_FramePadding, 12, 6},
         {ImGui.StyleVar_ItemSpacing, 8, 7}
     }
 

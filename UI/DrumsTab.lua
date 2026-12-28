@@ -75,7 +75,7 @@ local function DrawBass(window, ImGui, ctx)
 
     local choices = {{
         id = "style",
-        label = "Style (per section)",
+        label = "Style",
         tooltip = "Each section plays the bass of the style, or the one chosen in Structure."
     }}
 
@@ -83,15 +83,23 @@ local function DrawBass(window, ImGui, ctx)
         table.insert(choices, Labels.BASS[index])
     end
 
-    local changed, value = Widgets.Segmented(ImGui, ctx, "Bass line", choices, options.bass_line)
+    -- Two rows of three tiles.
+    local width = math.floor((ImGui.GetContentRegionAvail(ctx) - 16) / 3)
 
-    if changed then
-        options.bass_line = value
+    for row = 0, 1 do
+
+        local changed, value = Widgets.Segmented(ImGui, ctx, "Bass line", {table.unpack(choices, row * 3 + 1,
+            row * 3 + 3)}, options.bass_line, width, "tiles")
+
+        if changed then
+            options.bass_line = value
+        end
+
     end
 
     ImGui.Spacing(ctx)
 
-    changed, value = Widgets.Knob(ImGui, ctx, "Passing notes", options.approach, 0, 1, Percent, defaults.approach)
+    local changed, value = Widgets.Knob(ImGui, ctx, "Passing notes", options.approach, 0, 1, Percent, defaults.approach)
 
     if changed then
         options.approach = value
