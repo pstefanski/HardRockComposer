@@ -2,6 +2,7 @@ local Reaper = require("Reaper")
 local Humanizer = require("Humanizer")
 local Dynamics = require("Dynamics")
 local Timing = require("Timing")
+local Marks = require("Marks")
 
 --------------------------------------------------
 -- Writes pattern notes into a MIDI take.
@@ -24,7 +25,7 @@ MidiWriter.GHOST_VELOCITY = 60
 
 function MidiWriter.CreateItem(track, startQN, endQN)
 
-    return Reaper.CreateMidiItem(track, startQN, endQN)
+    return Marks.Item(Reaper.CreateMidiItem(track, startQN, endQN))
 
 end
 

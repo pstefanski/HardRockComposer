@@ -1,4 +1,5 @@
 local Reaper = require("Reaper")
+local Marks = require("Marks")
 local Timing = require("Timing")
 local Harmony = require("Harmony")
 local Breaks = require("Breaks")
@@ -79,7 +80,7 @@ function ChordGuide.Apply(context, settings)
                 local startTime = Reaper.QNToTime(sectionQN + piece.fromQN)
                 local endTime = Reaper.QNToTime(sectionQN + piece.toQN)
 
-                Reaper.CreateTextItem(trackEntry.track, startTime, endTime, piece.text)
+                Marks.Item(Reaper.CreateTextItem(trackEntry.track, startTime, endTime, piece.text))
 
             end
 

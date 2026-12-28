@@ -155,6 +155,7 @@ function Builder.Build(style)
         groups = {},
         tracks = {},
         song = {},
+        markers = {},
         report = {},
 
         registry = {

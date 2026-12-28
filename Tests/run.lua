@@ -40,7 +40,8 @@ local suites = {
     "MusicTest",
     "PresetsTest",
     "SessionTest",
-    "WindowTest"
+    "WindowTest",
+    "UpdateTest"
 }
 
 for _, suite in ipairs(suites) do

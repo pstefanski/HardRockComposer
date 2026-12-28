@@ -39,6 +39,7 @@ function MockReaper.Reset()
         messageBoxes = {},
         messageBoxAnswer = 6,
         extState = {},
+        projExt = {},
         installedFX = {},
         deferred = {},
         newTabs = 0
@@ -121,10 +122,17 @@ function api.DeleteTrack(track)
 end
 
 function api.GetSetMediaTrackInfo_String(track, key, value, set)
-    if key == "P_NAME" and set then
-        track.name = value
+    if key == "P_NAME" then
+        if set then
+            track.name = value
+        end
+        return true, track.name
     end
-    return true, track.name
+    track.ext = track.ext or {}
+    if set then
+        track.ext[key] = value
+    end
+    return track.ext[key] ~= nil, track.ext[key] or ""
 end
 
 function api.SetMediaTrackInfo_Value(track, key, value)
@@ -285,6 +293,7 @@ local function AddMarker(isRegion, position, regionEnd, name, color)
         index = state.nextMarkerIndex
     })
     state.nextMarkerIndex = state.nextMarkerIndex + 1
+    return state.nextMarkerIndex - 1
 end
 
 function api.CountProjectMarkers()
@@ -318,11 +327,21 @@ function api.DeleteProjectMarker(_, index, isRegion)
 end
 
 function api.AddProjectMarker(_, isRegion, position, regionEnd, name)
-    AddMarker(isRegion, position, regionEnd, name, 0)
+    return AddMarker(isRegion, position, regionEnd, name, 0)
 end
 
 function api.AddProjectMarker2(_, isRegion, position, regionEnd, name, _, color)
-    AddMarker(isRegion, position, regionEnd, name, color)
+    return AddMarker(isRegion, position, regionEnd, name, color)
+end
+
+function api.GetProjExtState(_, section, key)
+    local value = state.projExt[section .. "/" .. key]
+    return value and 1 or 0, value or ""
+end
+
+function api.SetProjExtState(_, section, key, value)
+    state.projExt[section .. "/" .. key] = value
+    return 1
 end
 
 --------------------------------------------------
@@ -339,16 +358,78 @@ function api.AddMediaItemToTrack(track)
     return item
 end
 
+-- Items of a track: MIDI items, text items, then audio items (see AddAudioItem).
+local function TrackItems(track)
+    local items = {}
+    for _, item in ipairs(state.items) do
+        if item.track == track then
+            table.insert(items, item)
+        end
+    end
+    for _, item in ipairs(track.textItems or {}) do
+        table.insert(items, item)
+    end
+    for _, item in ipairs(track.audioItems or {}) do
+        table.insert(items, item)
+    end
+    return items
+end
+
+local function Remove(list, value)
+    for index, candidate in ipairs(list or {}) do
+        if candidate == value then
+            table.remove(list, index)
+            return true
+        end
+    end
+    return false
+end
+
+function api.CountTrackMediaItems(track)
+    return #TrackItems(track)
+end
+
+function api.GetTrackMediaItem(track, index)
+    return TrackItems(track)[index + 1]
+end
+
+function api.GetMediaItem_Track(item)
+    return item.track
+end
+
+function api.DeleteTrackMediaItem(track, item)
+    return Remove(state.items, item) or Remove(track.textItems, item) or Remove(track.audioItems, item)
+end
+
+function api.TakeIsMIDI(take)
+    return take.notes ~= nil
+end
+
+-- A recorded audio item, which the generator must never touch.
+function MockReaper.AddAudioItem(track)
+    local item = {
+        track = track,
+        info = {},
+        take = {
+            audio = true
+        }
+    }
+    track.audioItems = track.audioItems or {}
+    table.insert(track.audioItems, item)
+    return item
+end
+
 function api.SetMediaItemInfo_Value(item, key, value)
     item.info[key] = value
     return true
 end
 
 function api.GetSetMediaItemInfo_String(item, key, value, set)
+    item.info = item.info or {}
     if set then
         item.info[key] = value
     end
-    return true, item.info[key]
+    return item.info[key] ~= nil, item.info[key] or ""
 end
 
 function api.GetTrackEnvelopeByName(track, name)
@@ -373,6 +454,7 @@ function api.Main_OnCommand(command)
         state.markers = {}
         state.tempoMarkers = {}
         state.items = {}
+        state.projExt = {}
         return
     end
     if command == 40406 and state.selectedTrack then
@@ -398,6 +480,16 @@ function api.InsertEnvelopePoint(envelope, time, value, shape)
         value = value,
         shape = shape
     })
+    return true
+end
+
+function api.DeleteEnvelopePointRange(envelope, from, to)
+    for index = #envelope.points, 1, -1 do
+        local time = envelope.points[index].time
+        if time >= from and time < to then
+            table.remove(envelope.points, index)
+        end
+    end
     return true
 end
 
