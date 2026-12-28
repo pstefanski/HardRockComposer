@@ -434,7 +434,7 @@ function Window:DrawProgress(ImGui, ctx)
         ImGui.Text(ctx, percent)
         ImGui.Spacing(ctx)
 
-        if ImGui.BeginTable(ctx, "stages", 2, ImGui.TableFlags_None) then
+        if ImGui.BeginTable(ctx, "stages", 2, ImGui.TableFlags_SizingStretchSame) then
 
             for index, stage in ipairs(job.stages) do
 

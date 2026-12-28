@@ -781,7 +781,7 @@ local function DrawSection(window, ImGui, ctx)
 
     ImGui.EndDisabled(ctx)
 
-    if ImGui.BeginTable(ctx, "section", 2, ImGui.TableFlags_None) then
+    if ImGui.BeginTable(ctx, "section", 2, ImGui.TableFlags_SizingStretchSame) then
 
         ImGui.TableNextRow(ctx)
         ImGui.TableNextColumn(ctx)

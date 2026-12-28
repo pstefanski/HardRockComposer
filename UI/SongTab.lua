@@ -266,7 +266,7 @@ end
 
 function SongTab.Draw(window, ImGui, ctx)
 
-    if ImGui.BeginTable(ctx, "song", 2, ImGui.TableFlags_None) then
+    if ImGui.BeginTable(ctx, "song", 2, ImGui.TableFlags_SizingStretchSame) then
 
         ImGui.TableNextRow(ctx)
         ImGui.TableNextColumn(ctx)

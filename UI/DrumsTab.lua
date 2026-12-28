@@ -173,7 +173,7 @@ end
 
 function DrumsTab.Draw(window, ImGui, ctx)
 
-    if ImGui.BeginTable(ctx, "drums", 2, ImGui.TableFlags_None) then
+    if ImGui.BeginTable(ctx, "drums", 2, ImGui.TableFlags_SizingStretchSame) then
 
         ImGui.TableNextRow(ctx)
         ImGui.TableNextColumn(ctx)

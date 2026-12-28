@@ -24,7 +24,7 @@ local FakeImGui = {}
 
 -- Constants used by the window: any value, as long as they are distinct.
 local CONSTANTS = {
-    "Cond_FirstUseEver", "WindowFlags_NoCollapse", "TableFlags_None", "TableFlags_Borders", "TableFlags_RowBg",
+    "Cond_FirstUseEver", "WindowFlags_NoCollapse", "TableFlags_None", "TableFlags_SizingStretchSame", "TableFlags_Borders", "TableFlags_RowBg",
     "TableFlags_BordersInnerH", "TableColumnFlags_WidthFixed", "TableColumnFlags_WidthStretch", "ChildFlags_Borders",
     "ChildFlags_AutoResizeY", "ChildFlags_AlwaysUseWindowPadding", "DragDropFlags_None",
     "DragDropFlags_AcceptNoDrawDefaultRect", "DrawFlags_None", "MouseButton_Left", "Col_WindowBg", "Col_ChildBg",
@@ -184,8 +184,13 @@ function FakeImGui.New()
         return true
     end
 
-    function api.BeginTable(_, id, columns)
+    function api.BeginTable(_, id, columns, flags)
         assert(type(id) == "string" and math.type(columns) == "integer", "BeginTable expects an id and columns")
+        -- In a panel that fits its content, a table without sizing gives its
+        -- columns the width of their content: wrapped text gets one letter
+        -- per line in ReaImGui.
+        assert(fake.stacks.child == 0 or (flags or 0) ~= api.TableFlags_None,
+            "BeginTable in a panel needs a sizing flag: " .. id)
         return true
     end
 
