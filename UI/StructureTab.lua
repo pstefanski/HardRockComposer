@@ -617,8 +617,8 @@ local function DrawHits(window, ImGui, ctx, section)
 
     ImGui.PushID(ctx, "Hits")
 
-    local clicked = Widgets.StepGrid(ImGui, ctx, steps, StepsPerBeat(settings), active,
-        ImGui.GetContentRegionAvail(ctx))
+    local width = ImGui.GetContentRegionAvail(ctx)
+    local clicked = Widgets.StepGrid(ImGui, ctx, steps, StepsPerBeat(settings), active, width)
 
     ImGui.PopID(ctx)
 

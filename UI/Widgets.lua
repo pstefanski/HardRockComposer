@@ -180,8 +180,9 @@ function Widgets.Knob(ImGui, ctx, label, value, min, max, format, default)
     local caption = Visible(label)
     local text = format(value)
     local captionWidth = ImGui.CalcTextSize(ctx, caption)
+    local valueWidth = ImGui.CalcTextSize(ctx, "100%")
     -- The knob is centered in a slot as wide as its caption.
-    local slot = math.max(KNOB_SIZE, captionWidth, ImGui.CalcTextSize(ctx, "100%"))
+    local slot = math.max(KNOB_SIZE, captionWidth, valueWidth)
     local x, y = ImGui.GetCursorScreenPos(ctx)
     local left = x + (slot - KNOB_SIZE) / 2
     local changed = false

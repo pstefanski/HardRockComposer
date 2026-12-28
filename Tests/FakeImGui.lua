@@ -200,8 +200,10 @@ function FakeImGui.New()
         Pop("group")
     end
 
+    -- Like ReaImGui, the functions with output values return a trailing
+    -- nil: passing their result as the last argument of a call breaks.
     function api.GetContentRegionAvail()
-        return AVAILABLE_WIDTH, 600
+        return AVAILABLE_WIDTH, 600, nil
     end
 
     function api.GetCursorScreenPos()
@@ -213,7 +215,7 @@ function FakeImGui.New()
     end
 
     function api.CalcTextSize(_, text)
-        return #text * 7, 13
+        return #text * 7, 13, nil
     end
 
     function api.GetTime()
