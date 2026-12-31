@@ -193,8 +193,8 @@ Une section peut préciser comment elle se joue :
 - **Rampe d'énergie** : les vélocités de la batterie et de la basse suivent
   la rampe mesure par mesure, l'automation monte en pente jusqu'à la fin de
   la section et les transitions par défaut comparent la fin de la section au
-  début de la suivante (`Core/Energy.lua`). La fenêtre modifie le début de
-  la rampe et garde son écart.
+  début de la suivante (`Core/Energy.lua`). La fenêtre règle le début et
+  la fin de la rampe ; deux bouts égaux donnent une énergie constante.
 - **Choix de groove** : `groove` (comme `lift`) accepte une liste,
   `groove = { "intro_toms", "intro_hats", "intro_ride" }`. Le seed de
   batterie en tire un ; deux sections qui proposent la même liste jouent le
@@ -252,8 +252,9 @@ bass = {
 ```
 
 Une section peut choisir son propre mode : `bass = { mode = "octaves" }`.
-Dans la fenêtre, le choix « Style (per section) » garde le mode de chaque
-section ; un autre mode s'applique à tout le morceau.
+Dans la fenêtre (onglet Drums & Bass), le choix « Style (per section) »
+garde le mode de chaque section, réglable dans le panneau de la section ; un
+autre mode s'applique à tout le morceau.
 
 - **Notes de passage** : avant un changement d'accord, la dernière note de
   la mesure peut mener à la fondamentale suivante, un demi-ton, une quinte
@@ -604,21 +605,100 @@ dans l'enveloppe de volume, un point carré au début de chaque section.
 directement.
 
 ```
-UI/App.lua      boucle ReaImGui (defer), API ReaImGui 0.10
-UI/Window.lua   dessin uniquement : reçoit ImGui en paramètre
+UI/App.lua            boucle ReaImGui (defer), API ReaImGui 0.10
+UI/Window.lua         état, barre principale, onglets, progression, résultat
+UI/SongTab.lua        tempo (tap), tonalité, seeds, décompte, destination
+UI/StructureTab.lua   frise, bibliothèque, panneau de la section
+UI/DrumsTab.lua       swing, humanisation, ligne de basse, récapitulatif
+UI/PluginsTab.lua     état estimé des plugins
+UI/Widgets.lua        potentiomètres, sélecteurs, tuiles, pastilles, grille de pas
+UI/Icons.lua          icônes dessinées (aucune police d'icônes)
+UI/Theme.lua          couleurs et arrondis du thème « studio »
+UI/Labels.lua         libellés des valeurs de la session
       │
       ├── Session        choix de l'utilisateur, appliqués à une copie du style
       ├── Generator      génération et mise à jour du MIDI seul (aussi utilisée sans fenêtre)
       └── PluginScanner  état estimé des plugins installés
 ```
 
+Les onglets sont des boutons à icône dessinés par la fenêtre (et non la
+barre d'onglets d'ImGui), pour garder sur la même ligne le résumé du
+morceau ; seul l'onglet choisi est dessiné. Les icônes sont tracées dans une
+grille de 16 × 16 avec la liste de dessin d'ImGui. Les sélecteurs ont trois
+formes : bandeau sombre au choix souligné d'ambre, touches (tonalité) et
+tuiles (ligne de basse).
+
 La fenêtre ne contient aucune logique métier : tout passe par `Session`,
-`Generator` et `PluginScanner`, testés sans REAPER. Les tests font tourner la
+`Generator` et `PluginScanner`, testés sans REAPER. Chaque fonction de
+dessin reçoit le module ImGui en paramètre. Les tests font tourner la
 fenêtre avec un faux ReaImGui (`Tests/FakeImGui.lua`) qui n'expose que les
-fonctions utilisées.
+fonctions utilisées, vérifie que chaque `Push` a son `Pop`, et simule les
+clics, les potentiomètres et le glisser-déposer.
+
+## Frise de l'onglet Structure
+
+Chaque section est un bloc aussi large que ses mesures (au moins 46 px),
+de la couleur de sa région (`Data/ColorsPalette.lua`), le texte sombre sur
+les couleurs claires. Une section jouée selon le seed est hachurée, une
+section désactivée presque transparente, la section choisie entourée de
+blanc. L'énergie est dessinée sous la frise, en pente pour une rampe, avec
+un losange pour des coups d'ensemble et un carré pour une fin.
+
+- Glisser un bloc sur un autre le place avant ou après lui, selon la
+  moitié survolée (`Session.MoveSectionTo`).
+- Glisser une section de la bibliothèque l'ajoute avec ses valeurs par
+  défaut (`Session.InsertSection`) ; un clic l'ajoute après la section
+  choisie.
+- Tirer le bord droit d'un bloc change ses mesures (de 1 à 256). L'échelle
+  en pixels par mesure est prise au début du geste, pour que la frise ne
+  bouge pas sous la souris pendant que les blocs se redimensionnent.
+- La corbeille en haut à droite d'un bloc supprime la section
+  (`Session.RemoveSection`). Elle n'apparaît pas s'il ne reste qu'une
+  section.
+
+## Choix d'une section
+
+```lua
+{
+    source = "bridge", name = "Bridge", bars = 8,
+    energy = 0.7, energy_end = 0.7,  -- une rampe quand ils diffèrent
+    play = "seed",                    -- always, never, seed
+    transition = "auto",              -- auto ou un type de Transitions
+    feel = "half_time",               -- normal, half_time, double_time
+    groove = "auto",                  -- auto ou un groove du style
+    bass = "style",                   -- style ou un mode de basse
+    hits = { positions = {0, 6, 12}, choke = true }, -- dernière mesure
+    ending = "none"                   -- none, hit, ring, choke
+}
+```
+
+Le feel et le groove ne s'appliquent qu'aux sections dont la batterie est
+générée (`patterns.drums.groove`). Les coups d'ensemble de la fenêtre sont
+ceux de la dernière mesure : ils suivent la longueur de la section, et ceux
+du style sur d'autres mesures restent tant que la section est assez longue.
+
+Pour le morceau, `humanize` multiplie les variations de l'humanisation du
+style (0 : jeu droit), `approach` et `runs` règlent les chances des notes
+de passage et des courses de basse. Les valeurs par défaut redonnent le
+style tel quel : le MIDI des styles ne change pas.
+
+## Progression et fermeture
+
+`Generator.Start` renvoie une tâche : chaque `Step()` reprend une coroutine
+qui exécute une étape du Builder (`Builder.Stages`), puis rend la main à la
+fenêtre, qui affiche la barre de progression et la liste des étapes. Le
+bloc d'annulation reste ouvert de la première à la dernière étape : une
+seule entrée d'annulation. `Generator.Run` exécute toutes les étapes d'un
+coup (génération sans fenêtre).
+
+Pendant la génération, les boutons sont désactivés et la fenêtre n'a pas de
+bouton de fermeture. Elle se ferme après un succès ; elle reste ouverte
+pour afficher une erreur ou les avertissements d'une mise à jour.
 
 Les choix sont enregistrés par style dans l'ExtState de REAPER
-(`HardRockComposer/session.<Style>`), avec le dernier style utilisé.
+(`HardRockComposer/session.<Style>`), avec le dernier style utilisé. Un
+choix inconnu ou invalide revient à la valeur du style
+(`Session.Normalize`).
 
 La tonalité du style est déclarée dans `SongSettings.key` ; choisir une
 autre tonalité transpose tous les accords (basse et piste Chords).
@@ -673,7 +753,9 @@ Chaque module possède une responsabilité unique.
 | Serialize | Lecture et écriture de données Lua sans code |
 | Generator | Génération à partir d'un style et des choix |
 | PluginScanner | État estimé des plugins installés |
-| UI/Window | Fenêtre ReaImGui |
+| UI/Window | Fenêtre ReaImGui : état, barre principale, progression |
+| UI/SongTab, StructureTab, DrumsTab, PluginsTab | Onglets de la fenêtre |
+| UI/Widgets, Theme, Labels | Contrôles dessinés, thème, libellés |
 | Tracks | Création des pistes |
 | Colors | Couleurs |
 | Routing | Routage audio |

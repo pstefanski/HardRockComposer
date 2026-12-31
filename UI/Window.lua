@@ -1,12 +1,17 @@
 local Config = require("Config")
-local Logger = require("Logger")
 local StyleLoader = require("StyleLoader")
 local Session = require("Session")
 local Generator = require("Generator")
 local Plugins = require("Plugins")
 local PluginScanner = require("PluginScanner")
-local Harmony = require("Harmony")
 local Timing = require("Timing")
+local Version = require("Version")
+local Theme = require("UI.Theme")
+local Widgets = require("UI.Widgets")
+local SongTab = require("UI.SongTab")
+local StructureTab = require("UI.StructureTab")
+local DrumsTab = require("UI.DrumsTab")
+local PluginsTab = require("UI.PluginsTab")
 
 --------------------------------------------------
 -- The HardRock Composer window.
@@ -14,79 +19,43 @@ local Timing = require("Timing")
 -- Drawing only: every decision is delegated to Session, Generator and
 -- PluginScanner. ReaImGui is passed to Frame(), so the window can be run
 -- with a fake ImGui in the tests.
+--
+-- The header (style, Update MIDI only, Generate) and the row of tabs with
+-- the summary of the song stay visible above the tab drawn: Song,
+-- Structure, Drums & Bass or Plugins.
 --------------------------------------------------
 
 local Window = {}
 
 Window.__index = Window
 
-local COLORS = {
-    ok = 0x6BCB77FF,
-    fallback = 0xF4A261FF,
-    skipped = 0x9E9E9EFF,
-    missing = 0xE76F51FF,
-    error = 0xE76F51FF
-}
+local MIN_WIDTH, MIN_HEIGHT = 820, 560
 
-local STATUS_LABELS = {
-    ok = "OK",
-    fallback = "Fallback",
-    skipped = "Skipped",
-    missing = "Missing"
-}
+-- Heights of the header and of the row of tabs, in pixels.
+local HEADER_HEIGHT = 50
+local TABS_HEIGHT = 46
 
-local BASS_LINES = {{
-    id = "style",
-    label = "Style (per section)"
+local TABS = {{
+    id = "song",
+    label = "Song",
+    icon = "song",
+    module = SongTab
 }, {
-    id = "kick",
-    label = "On the kick"
+    id = "structure",
+    label = "Structure",
+    icon = "structure",
+    module = StructureTab
 }, {
-    id = "eighths",
-    label = "Eighth notes"
+    id = "drums",
+    label = "Drums & Bass",
+    icon = "drums",
+    module = DrumsTab
 }, {
-    id = "boogie",
-    label = "Boogie"
-}, {
-    id = "octaves",
-    label = "Octaves"
-}, {
-    id = "drive",
-    label = "Drive"
+    id = "plugins",
+    label = "Plugins",
+    icon = "plugins",
+    module = PluginsTab
 }}
-
-local PLAY_LABELS = {
-    always = "Always",
-    never = "Never",
-    seed = "Seed"
-}
-
-local TRANSITION_LABELS = {
-    auto = "Auto",
-    none = "None",
-    pickup = "Pickup",
-    fill = "Fill",
-    big = "Big fill",
-    build = "Build"
-}
-
-local function ComboItems(labels)
-
-    return table.concat(labels, "\0") .. "\0"
-
-end
-
-local function IndexOf(list, predicate)
-
-    for index, item in ipairs(list) do
-        if predicate(item) then
-            return index
-        end
-    end
-
-    return 1
-
-end
 
 --------------------------------------------------
 -- State
@@ -94,7 +63,9 @@ end
 
 function Window.New()
 
-    local self = setmetatable({}, Window)
+    local self = setmetatable({
+        tab = "song"
+    }, Window)
 
     self.styles = StyleLoader.Available()
 
@@ -112,6 +83,7 @@ function Window:SelectStyle(id)
     self.options = Session.Load(self.style)
     self.scan = nil
     self.result = nil
+    self.selected = 1
 
 end
 
@@ -121,14 +93,87 @@ function Window:Save()
 
 end
 
+-- The section edited in the Structure tab.
+function Window:SelectedSection()
+
+    self.selected = math.max(1, math.min(#self.options.sections, self.selected or 1))
+
+    return self.options.sections[self.selected], self.selected
+
+end
+
+-- The section of the style a session section comes from.
+function Window:Source(section)
+
+    for _, source in ipairs(self.style.structure) do
+        if source.id == section.source then
+            return source
+        end
+    end
+
+    return nil
+
+end
+
+-- Bars and seconds of the song: the sections always played, and the
+-- optional ones drawn from the seed.
+function Window:Length()
+
+    local bars, optional = 0, 0
+
+    for _, section in ipairs(self.options.sections) do
+
+        if section.play == "always" then
+            bars = bars + section.bars
+        elseif section.play == "seed" then
+            optional = optional + section.bars
+        end
+
+    end
+
+    return bars, optional, self:Seconds(bars)
+
+end
+
+function Window:Seconds(bars)
+
+    return bars * Timing.QNPerBar(self.style.settings) * 60 / self.options.tempo
+
+end
+
+function Window.Clock(seconds)
+
+    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
+
+end
+
 -- mode: "generate" (default) or "update_midi" (see Generator.Run).
+-- Starts the generation: one stage runs per frame (see Window:Advance).
 function Window:Generate(mode)
 
     self:Save()
 
-    local ok, result = Generator.Run(self.style, self.options, mode)
+    self.result = nil
+    self.job = Generator.Start(self.style, self.options, mode)
+    self.job:Step()
 
-    if ok and mode == "update_midi" then
+end
+
+-- Runs the next stage of the generation, and records its result once
+-- the last stage is done.
+function Window:Advance()
+
+    local job = self.job
+
+    if not job or job:Step() then
+        return
+    end
+
+    self.job = nil
+
+    local ok, result = job.ok, job.result
+
+    if ok and job.mode == "update_midi" then
 
         self.result = {
             ok = true,
@@ -149,11 +194,21 @@ function Window:Generate(mode)
 
         self.result = {
             ok = false,
-            update = mode == "update_midi",
+            update = job.mode == "update_midi",
             message = result
         }
 
     end
+
+    -- The window closes after a success; it stays open to show an error
+    -- or the warnings of an update.
+    self.finished = ok and not (result.update and #result.update.warnings > 0)
+
+end
+
+function Window:IsRunning()
+
+    return self.job ~= nil
 
 end
 
@@ -169,376 +224,241 @@ function Window:ResetOptions()
 
     self.options = Session.Defaults(self.style)
     self.options.target = target
+    self.selected = 1
 
 end
 
 --------------------------------------------------
--- Song tab
+-- Header and tabs
 --------------------------------------------------
 
-function Window:DrawSong(ImGui, ctx)
+local function ShortVersion()
 
+    return "v" .. (Version.VERSION:match("^(%d+%.%d+)") or Version.VERSION)
+
+end
+
+function Window:DrawHeader(ImGui, ctx)
+
+    local c = Theme.colors
     local options = self.options
     local settings = self.style.settings
-    local changed, value
+    local drawList = ImGui.GetWindowDrawList(ctx)
+    local windowX = ImGui.GetWindowPos(ctx)
+    local windowWidth = ImGui.GetWindowWidth(ctx)
+    local x, y = ImGui.GetCursorScreenPos(ctx)
+    local available = ImGui.GetContentRegionAvail(ctx)
 
-    ImGui.SetNextItemWidth(ctx, 160)
-    changed, value = ImGui.InputDouble(ctx, "Tempo (BPM, quarter note)", options.tempo, 1, 10, "%.1f")
+    -- Bands behind the header and the tabs.
+    ImGui.DrawList_AddRectFilled(drawList, windowX, y - 14, windowX + windowWidth, y + HEADER_HEIGHT, c.header)
+    ImGui.DrawList_AddLine(drawList, windowX, y + HEADER_HEIGHT, windowX + windowWidth, y + HEADER_HEIGHT, c.line)
+    ImGui.DrawList_AddLine(drawList, windowX, y + HEADER_HEIGHT + TABS_HEIGHT, windowX + windowWidth,
+        y + HEADER_HEIGHT + TABS_HEIGHT, c.line)
 
-    if changed then
-        options.tempo = math.max(20, math.min(400, value))
+    -- Logo, name and version.
+    ImGui.SetCursorScreenPos(ctx, x, y + 4)
+    Widgets.Logo(ImGui, ctx, 30)
+    ImGui.SetCursorScreenPos(ctx, x + 40, y + 4)
+    ImGui.PushFont(ctx, nil, Theme.sizes.title)
+    ImGui.Text(ctx, "HARDROCK COMPOSER")
+    ImGui.PopFont(ctx)
+    ImGui.SetCursorScreenPos(ctx, x + 40, y + 22)
+    ImGui.PushFont(ctx, nil, Theme.sizes.small)
+    ImGui.TextDisabled(ctx, ShortVersion())
+    ImGui.PopFont(ctx)
+
+    ImGui.BeginDisabled(ctx, self:IsRunning())
+
+    -- Style.
+    local names = {}
+    local current = 0
+
+    for index, style in ipairs(self.styles) do
+
+        table.insert(names, style.name)
+
+        if style.id == self.style.id then
+            current = index - 1
+        end
+
     end
 
-    ImGui.Text(ctx, string.format("Time signature: %d/%d (set by the style)", settings.beats_per_bar,
+    ImGui.SetCursorScreenPos(ctx, x + 230, y - 2)
+    Widgets.Caption(ImGui, ctx, "Style")
+    ImGui.SetCursorScreenPos(ctx, x + 230, y + 14)
+    ImGui.SetNextItemWidth(ctx, 170)
+
+    local changed, value = ImGui.Combo(ctx, "##style", current, table.concat(names, "\0") .. "\0")
+
+    if changed then
+        self:Save()
+        self:SelectStyle(self.styles[value + 1].id)
+    end
+
+    ImGui.SetItemTooltip(ctx, "The instruments, grooves and song of the project.")
+    ImGui.SameLine(ctx, 0, 12)
+    ImGui.AlignTextToFramePadding(ctx)
+    ImGui.TextDisabled(ctx, string.format("%g BPM · %s · %d/%d", options.tempo, options.key, settings.beats_per_bar,
         settings.beat_unit))
 
-    local keyIndex = IndexOf(Harmony.KEYS, function(key)
-        return key == options.key
-    end)
+    -- Actions, on the right.
+    ImGui.SetCursorScreenPos(ctx, x + available - 276, y + 14)
 
-    ImGui.SetNextItemWidth(ctx, 160)
-    changed, value = ImGui.Combo(ctx, "Key", keyIndex - 1, ComboItems(Harmony.KEYS))
-
-    if changed then
-        options.key = Harmony.KEYS[value + 1]
+    if Widgets.GhostButton(ImGui, ctx, "Update MIDI only", 150, 0) then
+        self:Generate("update_midi")
     end
 
-    ImGui.SetNextItemWidth(ctx, 160)
-    changed, value = ImGui.InputInt(ctx, "Structure seed", options.structure_seed)
-
-    if changed then
-        options.structure_seed = value
-    end
+    ImGui.SetItemTooltip(ctx, "Rewrites the tempo, the structure, the MIDI, the chords and the automation " ..
+        "of the current project.\nKeeps the tracks, the plugins, the routing and the recordings.")
 
     ImGui.SameLine(ctx)
 
-    if ImGui.Button(ctx, "Random seed") then
-        options.structure_seed = math.random(1, 9999)
+    if Widgets.AccentButton(ImGui, ctx, "Generate", 118, 0) then
+        self:Generate()
     end
 
-    ImGui.SetNextItemWidth(ctx, 160)
-    changed, value = ImGui.InputInt(ctx, "Drum seed", options.drum_seed)
+    ImGui.SetItemTooltip(ctx, options.target == "new_tab" and "Builds the whole project in a new tab." or
+        "Builds the whole project in the current tab: its tracks are replaced.")
 
-    if changed then
-        options.drum_seed = value
-    end
+    self:DrawTabRow(ImGui, ctx, x, y + HEADER_HEIGHT + 8, available)
 
-    ImGui.SameLine(ctx)
+    ImGui.EndDisabled(ctx)
 
-    if ImGui.Button(ctx, "Random grooves") then
-        options.drum_seed = math.random(1, 9999)
-    end
-
-    ImGui.SetNextItemWidth(ctx, 160)
-    changed, value = ImGui.SliderInt(ctx, "Count-in (bars)", options.count_in, 0, 4)
-
-    if changed then
-        options.count_in = value
-    end
-
-    if options.bass_line then
-
-        local labels = {}
-
-        for _, line in ipairs(BASS_LINES) do
-            table.insert(labels, line.label)
-        end
-
-        local bassIndex = IndexOf(BASS_LINES, function(line)
-            return line.id == options.bass_line
-        end)
-
-        ImGui.SetNextItemWidth(ctx, 160)
-        changed, value = ImGui.Combo(ctx, "Bass", bassIndex - 1, ComboItems(labels))
-
-        if changed then
-            options.bass_line = BASS_LINES[value + 1].id
-        end
-
-    end
-
-    if options.swing then
-
-        ImGui.SetNextItemWidth(ctx, 160)
-        changed, value = ImGui.SliderDouble(ctx, "Swing", options.swing, 0, 1, "%.2f")
-
-        if changed then
-            options.swing = value
-        end
-
-    end
-
-    ImGui.Spacing(ctx)
-    ImGui.SeparatorText(ctx, "Generate into")
-
-    -- RadioButtonEx works on integers: the position of the target in
-    -- Session.TARGETS ("replace", "new_tab").
-    local targetIndex = IndexOf(Session.TARGETS, function(target)
-        return target == options.target
-    end)
-
-    local labels = {"The current project (its tracks are replaced)", "A new project tab"}
-
-    for index, label in ipairs(labels) do
-
-        changed, value = ImGui.RadioButtonEx(ctx, label, targetIndex, index)
-
-        if changed then
-            targetIndex = value
-            options.target = Session.TARGETS[value]
-        end
-
-    end
-
-    ImGui.Spacing(ctx)
-
-    if ImGui.Button(ctx, "Reset to style defaults") then
-        self:ResetOptions()
-    end
+    ImGui.SetCursorScreenPos(ctx, x, y + HEADER_HEIGHT + TABS_HEIGHT + 12)
+    ImGui.Dummy(ctx, 1, 1)
 
 end
 
---------------------------------------------------
--- Sections tab
---------------------------------------------------
+function Window:DrawTabRow(ImGui, ctx, x, y, available)
 
-function Window:DrawSections(ImGui, ctx)
+    local c = Theme.colors
+    local drawList = ImGui.GetWindowDrawList(ctx)
 
-    local options = self.options
-    local qnPerBar = Timing.QNPerBar(self.style.settings)
-    local pending = nil
+    ImGui.SetCursorScreenPos(ctx, x, y)
+    ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
 
-    local flags = ImGui.TableFlags_Borders | ImGui.TableFlags_RowBg
+    for index, tab in ipairs(TABS) do
 
-    if ImGui.BeginTable(ctx, "sections", 6, flags) then
-
-        ImGui.TableSetupColumn(ctx, "Section", ImGui.TableColumnFlags_WidthStretch)
-        ImGui.TableSetupColumn(ctx, "Bars", ImGui.TableColumnFlags_WidthFixed, 90)
-        ImGui.TableSetupColumn(ctx, "Energy", ImGui.TableColumnFlags_WidthFixed, 110)
-        ImGui.TableSetupColumn(ctx, "Play", ImGui.TableColumnFlags_WidthFixed, 90)
-        ImGui.TableSetupColumn(ctx, "Transition", ImGui.TableColumnFlags_WidthFixed, 100)
-        ImGui.TableSetupColumn(ctx, "", ImGui.TableColumnFlags_WidthFixed, 110)
-        ImGui.TableHeadersRow(ctx)
-
-        for index, section in ipairs(options.sections) do
-
-            local changed, value
-
-            ImGui.PushID(ctx, tostring(index))
-            ImGui.TableNextRow(ctx)
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.SetNextItemWidth(ctx, -1)
-            changed, value = ImGui.InputText(ctx, "##name", section.name)
-
-            if changed and value ~= "" then
-                section.name = value
-            end
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.SetNextItemWidth(ctx, -1)
-            changed, value = ImGui.InputInt(ctx, "##bars", section.bars)
-
-            if changed then
-                section.bars = math.max(1, math.min(256, value))
-            end
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.SetNextItemWidth(ctx, -1)
-            changed, value = ImGui.SliderDouble(ctx, "##energy", section.energy, 0, 1, "%.2f")
-
-            if changed then
-                section.energy = value
-            end
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.SetNextItemWidth(ctx, -1)
-
-            local choices = {"always", "never"}
-
-            if section.play == "seed" or self:HasChance(section.source) then
-                table.insert(choices, "seed")
-            end
-
-            local labels = {}
-
-            for _, choice in ipairs(choices) do
-                table.insert(labels, PLAY_LABELS[choice])
-            end
-
-            local playIndex = IndexOf(choices, function(choice)
-                return choice == section.play
-            end)
-
-            changed, value = ImGui.Combo(ctx, "##play", playIndex - 1, ComboItems(labels))
-
-            if changed then
-                section.play = choices[value + 1]
-            end
-
-            -- How the section hands over to the next one ("Auto": the style decides).
-            ImGui.TableNextColumn(ctx)
-            ImGui.SetNextItemWidth(ctx, -1)
-
-            local transitionLabels = {}
-
-            for _, transition in ipairs(Session.TRANSITIONS) do
-                table.insert(transitionLabels, TRANSITION_LABELS[transition])
-            end
-
-            local transitionIndex = IndexOf(Session.TRANSITIONS, function(transition)
-                return transition == section.transition
-            end)
-
-            changed, value = ImGui.Combo(ctx, "##transition", transitionIndex - 1, ComboItems(transitionLabels))
-
-            if changed then
-                section.transition = Session.TRANSITIONS[value + 1]
-            end
-
-            ImGui.TableNextColumn(ctx)
-
-            if ImGui.SmallButton(ctx, "Up") then
-                pending = {"move", index, -1}
-            end
-
-            ImGui.SameLine(ctx)
-
-            if ImGui.SmallButton(ctx, "Dn") then
-                pending = {"move", index, 1}
-            end
-
-            ImGui.SameLine(ctx)
-
-            if ImGui.SmallButton(ctx, "+") then
-                pending = {"duplicate", index}
-            end
-
-            ImGui.SameLine(ctx)
-
-            if ImGui.SmallButton(ctx, "x") then
-                pending = {"remove", index}
-            end
-
-            ImGui.PopID(ctx)
-
+        if index > 1 then
+            ImGui.SameLine(ctx, 0, 4)
         end
 
-        ImGui.EndTable(ctx)
+        local selected = self.tab == tab.id
 
-    end
+        ImGui.PushStyleColor(ctx, ImGui.Col_Button, selected and c.field or 0x00000000)
+        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, c.field)
+        ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, c.fieldActive)
+        ImGui.PushStyleColor(ctx, ImGui.Col_Text, selected and c.white or c.caption)
 
-    -- The list is changed after drawing, never while iterating it.
-    if pending then
+        if Widgets.IconButton(ImGui, ctx, tab.icon, tab.label, "tab_" .. tab.id, selected and c.white or c.caption) then
+            self.tab = tab.id
+        end
 
-        if pending[1] == "move" then
-            Session.MoveSection(options, pending[2], pending[3])
-        elseif pending[1] == "duplicate" then
-            Session.DuplicateSection(options, pending[2])
-        else
-            Session.RemoveSection(options, pending[2])
+        ImGui.PopStyleColor(ctx, 4)
+
+        if selected then
+
+            local left = ImGui.GetItemRectMin(ctx)
+            local right, bottom = ImGui.GetItemRectMax(ctx)
+
+            ImGui.DrawList_AddRectFilled(drawList, left + 2, bottom - 2, right - 2, bottom, c.accent, 1)
+
         end
 
     end
 
-    local bars, optional = 0, 0
+    ImGui.PopStyleVar(ctx)
 
-    for _, section in ipairs(options.sections) do
-
-        if section.play == "always" then
-            bars = bars + section.bars
-        elseif section.play == "seed" then
-            optional = optional + section.bars
-        end
-
-    end
-
-    local seconds = bars * qnPerBar * 60 / options.tempo
-
-    ImGui.Text(ctx, string.format("Length: %d bars (%d:%02d)", bars, math.floor(seconds / 60), math.floor(seconds % 60)))
+    -- Summary of the song, on the right.
+    local bars, optional, seconds = self:Length()
+    local chips = {string.format("%d sections", #self.options.sections), string.format("%d bars", bars),
+                   Window.Clock(seconds)}
 
     if optional > 0 then
-        ImGui.TextDisabled(ctx, string.format("+ up to %d bars of optional sections, drawn from the seed", optional))
+        table.insert(chips, string.format("+%d bars from the seed", optional))
     end
 
-end
+    local width = 0
 
-function Window:HasChance(sourceId)
-
-    for _, section in ipairs(self.style.structure) do
-        if section.id == sourceId then
-            return section.chance ~= nil
-        end
+    for _, chip in ipairs(chips) do
+        width = width + Widgets.ChipWidth(ImGui, ctx, chip) + 6
     end
 
-    return false
+    local chipY = y + 5
 
-end
+    for index, chip in ipairs(chips) do
 
---------------------------------------------------
--- Plugins tab
---------------------------------------------------
-
-function Window:DrawPlugins(ImGui, ctx)
-
-    if ImGui.Button(ctx, "Scan installed plugins") then
-        self:Scan()
-    end
-
-    ImGui.TextDisabled(ctx, "Estimate from the installed plugins: the generation report is authoritative.")
-
-    if not self.scan then
-        return
-    end
-
-    local flags = ImGui.TableFlags_Borders | ImGui.TableFlags_RowBg
-
-    if ImGui.BeginTable(ctx, "plugins", 4, flags) then
-
-        ImGui.TableSetupColumn(ctx, "Plugin", ImGui.TableColumnFlags_WidthStretch)
-        ImGui.TableSetupColumn(ctx, "Track", ImGui.TableColumnFlags_WidthFixed, 110)
-        ImGui.TableSetupColumn(ctx, "Status", ImGui.TableColumnFlags_WidthFixed, 80)
-        ImGui.TableSetupColumn(ctx, "Preset", ImGui.TableColumnFlags_WidthFixed, 90)
-        ImGui.TableHeadersRow(ctx)
-
-        for _, entry in ipairs(self.scan) do
-
-            ImGui.TableNextRow(ctx)
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.Text(ctx, entry.used or entry.requested)
-
-            if ImGui.IsItemHovered(ctx) then
-                ImGui.SetTooltip(ctx, entry.installed or ("Not installed: " .. entry.requested))
-            end
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.Text(ctx, entry.track)
-
-            ImGui.TableNextColumn(ctx)
-            ImGui.TextColored(ctx, COLORS[entry.status], STATUS_LABELS[entry.status])
-
-            ImGui.TableNextColumn(ctx)
-
-            if entry.preset == nil then
-                ImGui.TextDisabled(ctx, "-")
-            elseif entry.presetFile then
-                ImGui.Text(ctx, "Presets/")
-            else
-                ImGui.TextDisabled(ctx, "REAPER only")
-            end
-
+        if index == 1 then
+            ImGui.SetCursorScreenPos(ctx, x + available - width, chipY)
+        else
+            ImGui.SameLine(ctx, 0, 6)
         end
 
-        ImGui.EndTable(ctx)
+        Widgets.Chip(ImGui, ctx, chip)
 
     end
 
 end
 
 --------------------------------------------------
--- Frame
+-- Progress and result
 --------------------------------------------------
+
+function Window:DrawProgress(ImGui, ctx)
+
+    local job = self.job
+    local c = Theme.colors
+    local fraction = (job.index - 1) / job.count
+
+    if Widgets.BeginCard(ImGui, ctx, "progress") then
+
+        Widgets.Caption(ImGui, ctx, job.mode == "update_midi" and "Updating the MIDI" or "Generating")
+
+        ImGui.PushFont(ctx, nil, Theme.sizes.heading)
+        ImGui.Text(ctx, string.format("%s · %g BPM in %s", self.style.name, self.options.tempo, self.options.key))
+        ImGui.PopFont(ctx)
+
+        ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameRounding, 7)
+        ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameBorderSize, 0)
+        ImGui.ProgressBar(ctx, fraction, -1, 14, "")
+        ImGui.PopStyleVar(ctx, 2)
+
+        local percent = string.format("%d%%", math.floor(fraction * 100 + 0.5))
+        local width = ImGui.GetContentRegionAvail(ctx)
+        local percentWidth = ImGui.CalcTextSize(ctx, percent)
+
+        ImGui.Text(ctx, string.format("Step %d of %d · %s", job.index, job.count, job.label))
+        -- Right-aligned: the offset counts from the left edge of the card,
+        -- padding (16 px) included.
+        ImGui.SameLine(ctx, 16 + width - percentWidth)
+        ImGui.Text(ctx, percent)
+        ImGui.Spacing(ctx)
+
+        if ImGui.BeginTable(ctx, "stages", 2, ImGui.TableFlags_SizingStretchSame) then
+
+            for index, stage in ipairs(job.stages) do
+
+                local done, now = index < job.index, index == job.index
+
+                ImGui.TableNextColumn(ctx)
+                Widgets.IconText(ImGui, ctx, done and "check" or now and "dot" or "circle", stage.label,
+                    done and c.ok or now and c.accent or c.dim, (done or now) and c.text or c.todo)
+
+            end
+
+            ImGui.EndTable(ctx)
+
+        end
+
+        ImGui.Spacing(ctx)
+        Widgets.Muted(ImGui, ctx, "The window closes when the project is ready; the summary stays in the " ..
+            "REAPER console. Undo removes the whole generation at once.")
+
+    end
+
+    Widgets.EndCard(ImGui, ctx)
+
+end
 
 function Window:DrawResult(ImGui, ctx)
 
@@ -548,106 +468,121 @@ function Window:DrawResult(ImGui, ctx)
         return
     end
 
-    ImGui.Separator(ctx)
+    local c = Theme.colors
 
     if result.ok and result.update then
 
-        ImGui.TextColored(ctx, COLORS.ok, string.format("Updated %d sections (MIDI only).", result.sections))
+        if Widgets.BeginCard(ImGui, ctx, "result", 0, "warning") then
 
-        for _, warning in ipairs(result.warnings) do
-            ImGui.TextColored(ctx, COLORS.fallback, warning)
+            Widgets.IconText(ImGui, ctx, "check", string.format("%d sections updated (MIDI only)", result.sections),
+                c.ok, c.okText)
+            ImGui.Indent(ctx, 22)
+
+            for _, warning in ipairs(result.warnings) do
+                Widgets.IconText(ImGui, ctx, "warn", warning, c.ghostText, c.ghostText)
+            end
+
+            if ImGui.Button(ctx, "Close") then
+                self.finished = true
+            end
+
+            ImGui.Unindent(ctx, 22)
+
         end
+
+        Widgets.EndCard(ImGui, ctx)
 
     elseif result.ok then
 
-        local summary = result.summary
+        if Widgets.BeginCard(ImGui, ctx, "result") then
+            Widgets.IconText(ImGui, ctx, "check", string.format("%d sections generated", result.sections), c.ok,
+                c.okText)
+        end
 
-        ImGui.TextColored(ctx, COLORS.ok, string.format("Generated %d sections.", result.sections))
-        ImGui.Text(ctx, string.format("Plugins: %d loaded, %d substituted, %d missing", summary.loaded,
-            #summary.substituted, #summary.missing))
-        ImGui.Text(ctx, string.format("Presets: %d loaded, %d from Presets/, %d not found", summary.presetsLoaded,
-            summary.presetsFromFile, #summary.missingPresets))
+        Widgets.EndCard(ImGui, ctx)
 
     else
 
-        ImGui.TextColored(ctx, COLORS.error, result.update and "Update failed:" or "Generation failed:")
-        ImGui.TextWrapped(ctx, result.message)
+        if Widgets.BeginCard(ImGui, ctx, "result", 0, "error") then
 
+            Widgets.IconText(ImGui, ctx, "warn", result.update and "Update failed" or "Generation failed",
+                c.errorIcon, c.errorText)
+            ImGui.Indent(ctx, 22)
+            ImGui.TextWrapped(ctx, result.message)
+
+            if result.update then
+                Widgets.Muted(ImGui, ctx, "Nothing was changed in the project.")
+            end
+
+            ImGui.Unindent(ctx, 22)
+
+        end
+
+        Widgets.EndCard(ImGui, ctx)
+
+    end
+
+    ImGui.Spacing(ctx)
+
+end
+
+--------------------------------------------------
+-- Frame
+--------------------------------------------------
+
+function Window:DrawTab(ImGui, ctx)
+
+    for _, tab in ipairs(TABS) do
+        if tab.id == self.tab then
+            tab.module.Draw(self, ImGui, ctx)
+        end
     end
 
 end
 
--- Draws one frame. Returns false once the window is closed.
+-- Draws one frame. Returns false once the window is closed, or after a
+-- successful generation.
 function Window:Frame(ImGui, ctx)
 
-    ImGui.SetNextWindowSize(ctx, 640, 620, ImGui.Cond_FirstUseEver)
+    self:Advance()
 
-    local visible, open = ImGui.Begin(ctx, "HardRock Composer", true)
+    if self.finished then
+        self:Save()
+        return false
+    end
+
+    local pushed = Theme.Push(ImGui, ctx)
+
+    -- ReaImGui remembers the size of the window: the minimum keeps the
+    -- track readable after a smaller window of an older version.
+    ImGui.SetNextWindowSize(ctx, 920, 760, ImGui.Cond_FirstUseEver)
+    ImGui.SetNextWindowSizeConstraints(ctx, MIN_WIDTH, MIN_HEIGHT, 10000, 10000)
+
+    -- No close button while a generation runs: it must reach its last stage.
+    local running = self:IsRunning()
+    local visible, open = ImGui.Begin(ctx, "HardRock Composer", not running and true or nil,
+        ImGui.WindowFlags_NoCollapse)
+
+    if running then
+        open = true
+    end
 
     if visible then
 
-        local names = {}
+        self:DrawHeader(ImGui, ctx)
 
-        for _, style in ipairs(self.styles) do
-            table.insert(names, style.name)
+        if self:IsRunning() then
+            self:DrawProgress(ImGui, ctx)
+        else
+            self:DrawResult(ImGui, ctx)
+            self:DrawTab(ImGui, ctx)
         end
-
-        local styleIndex = IndexOf(self.styles, function(style)
-            return style.id == self.style.id
-        end)
-
-        ImGui.SetNextItemWidth(ctx, 200)
-
-        local changed, value = ImGui.Combo(ctx, "Style", styleIndex - 1, ComboItems(names))
-
-        if changed then
-            self:Save()
-            self:SelectStyle(self.styles[value + 1].id)
-        end
-
-        ImGui.SameLine(ctx)
-
-        if ImGui.Button(ctx, "Generate") then
-            self:Generate()
-        end
-
-        ImGui.SameLine(ctx)
-
-        if ImGui.Button(ctx, "Update MIDI only") then
-            self:Generate("update_midi")
-        end
-
-        if ImGui.IsItemHovered(ctx) then
-            ImGui.SetTooltip(ctx, "Rewrites the tempo, the structure, the MIDI, the chords and the automation " ..
-                "of the current project.\nKeeps the tracks, the plugins, the routing and the recordings.")
-        end
-
-        if ImGui.BeginTabBar(ctx, "tabs") then
-
-            if ImGui.BeginTabItem(ctx, "Song") then
-                self:DrawSong(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
-            end
-
-            if ImGui.BeginTabItem(ctx, "Sections") then
-                self:DrawSections(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
-            end
-
-            if ImGui.BeginTabItem(ctx, "Plugins") then
-                self:DrawPlugins(ImGui, ctx)
-                ImGui.EndTabItem(ctx)
-            end
-
-            ImGui.EndTabBar(ctx)
-
-        end
-
-        self:DrawResult(ImGui, ctx)
 
         ImGui.End(ctx)
 
     end
+
+    Theme.Pop(ImGui, ctx, pushed)
 
     if not open then
         self:Save()

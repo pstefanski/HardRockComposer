@@ -1,5 +1,50 @@
 # Changelog
 
+## Commit #0056 — Studio Interface
+
+### Added
+
+- Fenêtre redessinée dans un thème « studio » (`UI/Theme.lua`) : fond
+  graphite, panneaux arrondis, un accent ambré, potentiomètres et sélecteurs
+  dessinés (`UI/Widgets.lua`). Un module par onglet : `UI/SongTab.lua`,
+  `UI/StructureTab.lua`, `UI/DrumsTab.lua`, `UI/PluginsTab.lua`.
+- Barre principale toujours visible : style, « Update MIDI only »,
+  « Generate », nombre de sections, de mesures et durée du morceau.
+- Onglet Structure : le morceau en frise de blocs proportionnels à leurs
+  mesures, avec la courbe d'énergie dessous. Glisser-déposer pour déplacer
+  une section ou en ajouter une depuis la bibliothèque du style. Le bord
+  droit d'un bloc se tire pour changer ses mesures, et une corbeille sur
+  chaque bloc supprime la section. Le panneau
+  de la section choisie règle la présence, les mesures, la transition, le
+  feel, le groove, la basse, l'énergie de début et de fin, les coups
+  d'ensemble (grille de pas, cymbale ouverte ou étouffée) et la fin.
+- Onglet Drums & Bass : swing, humanisation, ligne de basse, notes de
+  passage, courses avec les fills, et récapitulatif par section.
+- Tap tempo et boutons −1 / +1 dans l'onglet Song.
+- Icônes dessinées (`UI/Icons.lua`) : onglets, logo, seeds, signature,
+  alertes, étapes de la génération, bibliothèque des sections.
+- Onglets à icône avec le résumé du morceau sur la même ligne ; boutons à
+  contour ambrés, sélecteurs en bandeau souligné d'ambre, touches de
+  tonalité, tuiles pour la destination et la ligne de basse.
+- Barre de progression : `Generator.Start` renvoie une tâche qui exécute
+  une étape du Builder par image (coroutine), avec la liste des étapes.
+- Nouveaux choix de session (`Core/Session.lua`) : `energy_end`, `feel`,
+  `groove`, `bass`, `hits` et `ending` par section ; `humanize`, `approach`
+  et `runs` pour le morceau ; `MoveSectionTo` et `InsertSection`.
+
+### Changed
+
+- La fenêtre se ferme après une génération ou une mise à jour réussie ;
+  elle reste ouverte pour afficher une erreur ou les avertissements d'une
+  mise à jour. Pas de bouton de fermeture pendant la génération.
+- La fenêtre règle les deux bouts d'une rampe d'énergie ; un choix
+  enregistré par une version précédente garde l'écart de sa rampe.
+- Les coups d'ensemble de la dernière mesure suivent la longueur de la
+  section : raccourcir le pont ne produit plus d'erreur de validation.
+- « Drum seed » devient « Groove seed » dans la fenêtre.
+- `Builder.Build` annonce chaque étape (`Builder.Stages`).
+- Version `0.16.0-alpha`.
+
 ## Commit #0055 — MIDI-only Update
 
 ### Added

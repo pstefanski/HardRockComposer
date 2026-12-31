@@ -15,6 +15,7 @@ function MockReaper.Reset()
 
     state = {
         console = {},
+        undo = {open = false, blocks = 0, labels = {}},
         tracks = {},
         master = {
             name = "MASTER",
@@ -90,10 +91,18 @@ function api.ShowConsoleMsg(message)
     table.insert(state.console, message)
 end
 
+-- state.undo.blocks counts the undo points created; a block cannot be
+-- opened twice.
 function api.Undo_BeginBlock()
+    assert(not state.undo.open, "Undo_BeginBlock inside an open block")
+    state.undo.open = true
 end
 
-function api.Undo_EndBlock()
+function api.Undo_EndBlock(description)
+    assert(state.undo.open, "Undo_EndBlock without Undo_BeginBlock")
+    state.undo.open = false
+    state.undo.blocks = state.undo.blocks + 1
+    table.insert(state.undo.labels, description)
 end
 
 --------------------------------------------------

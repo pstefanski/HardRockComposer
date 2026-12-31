@@ -48,10 +48,12 @@ Instead of starting from a static template, HardRock Composer generates a comple
   short or choked last hit)
 * Bus and reverb levels automated from the section energy
 * Optional count-in
-* ReaImGui window: style, tempo, key (chords transposed), structure and
-  drum seeds,
-  sections editor, plugin status, generation into a new project tab;
-  choices remembered per style
+* ReaImGui window in a "studio" theme: tempo with tap tempo, key (chords
+  transposed), structure and groove seeds; the song as a track of sections
+  to reorder by drag and drop, with every setting of a section (energy
+  ramp, feel, groove, bass, band hits on a step grid, ending); swing,
+  humanization and bass line; plugin status; a progress bar during the
+  generation; choices remembered per style
 * Update of the MIDI only: everything the script creates is marked, so a
   generated project can get a new song without losing its tracks, plugins
   and recordings
@@ -88,10 +90,15 @@ generation.
 3. In REAPER: *Actions → Show action list → New action → Load ReaScript…*
    and select `Main.lua`.
 4. Run the action:
-   - with ReaImGui, the **HardRock Composer window** opens: choose the
-     style, tempo, key, structure seed, count-in, bass and swing, edit the
-     sections (bars, energy, order, optional sections), check the plugins,
-     then click **Generate**. Choices are remembered per style;
+   - with ReaImGui, the **HardRock Composer window** opens:
+     - *Song*: tempo, key, seeds, count-in, and where to generate;
+     - *Structure*: drag the sections to reorder them, drop sections of
+       the style to add them, click a section to edit it;
+     - *Drums & Bass*: swing, humanization, bass line;
+     - *Plugins*: which plugins will be loaded.
+
+     Click **Generate**: a progress bar shows each step, and the window
+     closes when the project is ready. Choices are remembered per style;
    - **Update MIDI only** rewrites the tempo, the structure, the MIDI, the
      chords and the automation of a project generated before, and keeps
      its tracks, plugins, routing and recordings;
@@ -99,7 +106,7 @@ generation.
      choices made in the window (or the style defaults).
 
 ⚠️ Generating into the current project **deletes every track** of that
-project (see `Config.ResetProject`). Choose *A new project tab* in the window
+project (see `Config.ResetProject`). Choose *New project tab* in the window
 to keep the current project.
 
 ### Presets
@@ -163,7 +170,7 @@ HardRockComposer/
 ├── Data/             Shared data: track layout, colors, MIDI note map
 ├── Styles/           One folder per style: settings, structure, drums
 ├── .github/          GitHub Actions workflow (tests)
-├── UI/               ReaImGui window
+├── UI/               ReaImGui window: one module per tab, theme, widgets
 ├── Presets/          Exported plugin states of the HRC presets
 └── Tests/            Test suite with a mocked REAPER API
 ```

@@ -199,7 +199,7 @@ Test.Case("Energy: the validator checks ramps and lift grooves", function()
     Test.Contains(errors, "section 'chorus_1': unknown lift groove 'polka'")
 end)
 
-Test.Case("Energy: editing the start of a ramp in the window keeps its span", function()
+Test.Case("Energy: both ends of a ramp are chosen in the window", function()
     local style = Load("HardRock", function(s)
         Section(s, "verse_1").energy = {
             from = 0.5,
@@ -208,10 +208,24 @@ Test.Case("Energy: editing the start of a ramp in the window keeps its span", fu
     end)
     local options = Session.Defaults(style)
     Test.Equal(options.sections[2].energy, 0.5)
+    Test.Equal(options.sections[2].energy_end, 0.8)
     options.sections[2].energy = 0.6
     local applied = Session.Apply(style, options)
     Test.Equal(applied.structure[2].energy.from, 0.6)
-    Test.Near(applied.structure[2].energy.to, 0.9, 1e-9)
+    Test.Equal(applied.structure[2].energy.to, 0.8)
+
+    options.sections[2].energy_end = 0.6
+    Test.Equal(Session.Apply(style, options).structure[2].energy, 0.6, "equal ends: flat")
+    options.sections[3].energy = 0.2
+    options.sections[3].energy_end = 0.9
+    Test.Equal(Session.Apply(style, options).structure[3].energy.to, 0.9, "a flat section can ramp")
+
+    -- Saved before the end could be chosen: the ramp keeps its span.
+    local saved = Session.Normalize(style, {
+        style = "HardRock",
+        sections = {{source = "verse_1", energy = 0.6}}
+    })
+    Test.Near(saved.sections[1].energy_end, 0.9, 1e-9)
 end)
 
 --------------------------------------------------

@@ -29,7 +29,7 @@ lua -e 'package.path="Tests/?.lua;./?.lua;Core/?.lua;Data/?.lua;"..package.path;
 
 `Styles/Index.lua` lists the styles. Do not hard-code musical values in `Core/`. Refer to things by `id` (`context.registry.tracks.kick`), never by display name.
 
-**Every REAPER call goes through `Core/Reaper.lua`.** This is what lets `Tests/MockReaper.lua` replace the `reaper` API with in-memory state. In the same way, `Tests/FakeImGui.lua` stands in for ReaImGui, which lets the tests drive `UI/Window.lua`.
+**Every REAPER call goes through `Core/Reaper.lua`.** This is what lets `Tests/MockReaper.lua` replace the `reaper` API with in-memory state. In the same way, `Tests/FakeImGui.lua` stands in for ReaImGui, which lets the tests drive `UI/Window.lua` and its tabs (`UI/*Tab.lua`). Every UI function receives the ImGui module as a parameter. FakeImGui only exposes the functions in use, so a new ImGui call must be added there; it also checks that every Push is popped.
 
 **Flow:**
 
@@ -39,6 +39,8 @@ Main.lua → UI/App (ReaImGui, if installed) → Window
          → Generator.Run(style, options)   → Session.Apply (choices applied to a copy of the style)
                                            → Builder.Build
 ```
+
+The window does not call `Generator.Run`: it calls `Generator.Start`, which returns a job that runs one Builder stage per `Step()` (a coroutine), so that a progress bar can be drawn between two frames. `Generator.Run` steps the job to the end in one go.
 
 `Builder` runs fixed stages after `Validator`, which reports every data error before the project is touched:
 
